@@ -44,7 +44,7 @@ Create a multi-container pod with a shared volume:
 kubectl create namespace multi-container
 
 # Create multi-container pod with shared volume
-cat <<EOF | kubectl apply -f -
+cat <<'EOF' | kubectl apply -f -
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -61,16 +61,13 @@ spec:
     image: nginx
     volumeMounts:
     - name: log-volume
-      mountPath: /var/log
-    - name: log-volume
-      mountPath: /var/log/nginx
-      subPath: nginx
+      mountPath: /var/shared-logs
   - name: sidecar-container
     image: busybox
-    command: ['sh', '-c', 'while true; do echo $(date) >> /var/log/app.log; sleep 5; done']
+    command: ['sh', '-c', 'while true; do echo $(date) >> /var/shared-logs/app.log; sleep 5; done']
     volumeMounts:
     - name: log-volume
-      mountPath: /var/log
+      mountPath: /var/shared-logs
   volumes:
   - name: log-volume
     emptyDir: {}
@@ -211,7 +208,7 @@ spec:
         memory: 256Mi
     livenessProbe:
       httpGet:
-        path: /healthz
+        path: /
         port: 80
       initialDelaySeconds: 10
       periodSeconds: 5
@@ -537,8 +534,9 @@ spec:
     runAsUser: 1000
     runAsNonRoot: true
   containers:
-  - name: nginx
-    image: nginx:alpine
+  - name: app
+    image: busybox:1.36
+    command: ["sleep", "3600"]
     securityContext:
       capabilities:
         drop: ["ALL"]

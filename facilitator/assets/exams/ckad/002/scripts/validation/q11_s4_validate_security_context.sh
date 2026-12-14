@@ -1,22 +1,16 @@
 #!/bin/bash
+# Expected container-level non-root enforcement, read-only filesystem and all capabilities dropped without additions
+resource=$(kubectl get pod secure-app -n security -o json) || exit 1
 
-# Validate that security context is configured correctly
-# Check readOnlyRootFilesystem
-READONLY_ROOT=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].securityContext.readOnlyRootFilesystem}' 2>/dev/null)
-
-# Check if capabilities are dropped
-DROP_ALL=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].securityContext.capabilities.drop}' 2>/dev/null)
-
-if [[ "$READONLY_ROOT" == "true" ]]; then
-    # readOnlyRootFilesystem is configured correctly
-    if [[ "$DROP_ALL" == *"ALL"* ]]; then
-        # Capabilities are dropped correctly
-        exit 0
-    else
-        echo "Pod 'secure-app' does not drop all capabilities. Found: $DROP_ALL"
-        exit 1
-    fi
-else
-    echo "Pod 'secure-app' does not have readOnlyRootFilesystem set to true. Found: $READONLY_ROOT"
+if ! jq -e '
+    (.spec.containers | length > 0) and
+    all(.spec.containers[]; .securityContext |
+      .runAsNonRoot == true and
+      .readOnlyRootFilesystem == true and
+      ((.capabilities.drop // []) | index("ALL") != null) and
+      ((.capabilities.add // []) | length == 0))
+' <<< "$resource" >/dev/null; then
+    echo "Expected container-level non-root enforcement, read-only filesystem and all capabilities dropped without additions"
+    jq -c '[.spec.containers[]? | {name, securityContext}]' <<< "$resource" >&2
     exit 1
-fi 
+fi
