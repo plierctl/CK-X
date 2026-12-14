@@ -1,30 +1,24 @@
 #!/bin/bash
-
-# Validate that the NetworkPolicy has correct ingress rules
-# First find the NetworkPolicy that targets the secure-db pod
-NP_NAME=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[?(@.spec.podSelector.matchLabels.app=="db")].metadata.name}' 2>/dev/null)
-
-if [[ "$NP_NAME" != "" ]]; then
-    # NetworkPolicy targeting the secure-db pod exists
-    
-    # Check the ingress rule
-    # Check if it has a 'from' section with podSelector.matchLabels.role=frontend
-    FROM_SELECTOR=$(kubectl get networkpolicy $NP_NAME -n networking -o jsonpath='{.spec.ingress[*].from[*].podSelector.matchLabels.role}' 2>/dev/null)
-    
-    # Check if it specifies port 5432
-    PORT=$(kubectl get networkpolicy $NP_NAME -n networking -o jsonpath='{.spec.ingress[*].ports[*].port}' 2>/dev/null)
-    
-    if [[ "$FROM_SELECTOR" == *"frontend"* && "$PORT" == *"5432"* ]]; then
-        # NetworkPolicy has correct ingress rules
-        exit 0
-    else
-        echo "NetworkPolicy '$NP_NAME' does not have correct ingress rules."
-        echo "Found from selector: $FROM_SELECTOR (should include 'frontend')"
-        echo "Found port: $PORT (should include 5432)"
-        exit 1
-    fi
-else
-    # No NetworkPolicy targeting the secure-db pod exists
-    echo "No NetworkPolicy targeting the secure-db pod (app=db) exists in the 'networking' namespace"
-    exit 1
-fi 
+set -o pipefail
+labels=$(kubectl get pod secure-db -n networking -o json | jq -ce '.metadata.labels') || exit 1
+kubectl get networkpolicy -n networking -o json | jq -e --argjson labels "$labels" 'def selector($labels):
+  . as $s |
+  all(($s.matchLabels // {} | to_entries)[]; $labels[.key] == .value) and
+  all($s.matchExpressions[]?; . as $e |
+    if $e.operator == "In" then ($labels | has($e.key)) and (($e.values | index($labels[$e.key])) != null)
+    elif $e.operator == "NotIn" then (($e.values | index($labels[$e.key])) == null)
+    elif $e.operator == "Exists" then $labels | has($e.key)
+    elif $e.operator == "DoesNotExist" then ($labels | has($e.key) | not)
+    else false end);
+def selected: [.items[] | select(.spec.podSelector | selector($labels))];
+def applies: (.spec.policyTypes // (["Ingress"] + (if (.spec.egress // [] | length) > 0 then ["Egress"] else [] end))) | index("Ingress") != null;
+def validpeer: (.namespaceSelector == null and .ipBlock == null and
+  (.podSelector != null) and
+  ((.podSelector.matchLabels // {}) == {"role":"frontend"}) and
+  ((.podSelector.matchExpressions // []) | length == 0));
+def validport: (.protocol // "TCP") == "TCP" and .port == 5432 and (.endPort == null or .endPort == 5432);
+[ selected[] | select(applies) | .spec.ingress[]? ] as $rules |
+($rules | length > 0) and
+all($rules[]; ((.from // []) | length > 0) and ((.ports // []) | length > 0) and
+  all(.from[]; validpeer) and all(.ports[]; validport))
+' >/dev/null || { echo "Expected only same-namespace TCP 5432 ingress for role=frontend"; exit 1; }
