@@ -49,7 +49,7 @@
                     "description": "PersistentVolume is created",
                     "verificationScriptFile": "q2_s1_validate_pv_created.sh",
                     "expectedOutput": "0",
-                    "weightage": 2
+                    "weightage": 1
                 },
                 {
                     "id": "2",
@@ -69,6 +69,13 @@
                     "id": "4",
                     "description": "PersistentVolume has correct reclaim policy",
                     "verificationScriptFile": "q2_s4_validate_pv_reclaim_policy.sh",
+                    "expectedOutput": "0",
+                    "weightage": 1
+                },
+                {
+                    "id": "5",
+                    "description": "PV has correct hostPath and StorageClass",
+                    "verificationScriptFile": "q2_s5_validate_pv_path_and_class.sh",
                     "expectedOutput": "0",
                     "weightage": 1
                 }

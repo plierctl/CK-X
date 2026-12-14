@@ -1,0 +1,23 @@
+name: CKAD static checks
+on:
+  pull_request:
+    paths:
+      - 'facilitator/assets/exams/**'
+      - 'scripts/check-ckad-exams.js'
+      - 'tests/check-ckad-exams.test.js'
+      - 'tests/ckad-validator-regressions.test.js'
+      - '.github/workflows/ckad-static.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/check-ckad-exams.test.js
+      - run: node scripts/check-ckad-exams.js
+      - run: node --test tests/ckad-validator-regressions.test.js

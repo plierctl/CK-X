@@ -41,7 +41,7 @@
             "id": "2",
             "namespace": "multi-container",
             "machineHostname": "ckad9999",
-            "question": "Create a Pod named `multi-container-pod` in the `multi-container` namespace with \ntwo containers:\n1. Container 1 - \nName: `main-container`, \nImage: `nginx`\n2. Container 2 - \nName: `sidecar-container`, \nImage: `busybox`, \nCommand: `['sh', '-c', 'while true; do echo $(date) >> /var/shared-logs/app.log; sleep 5; done']`\n\nCreate a shared volume named `log-volume` that both containers can access. Mount this volume at `/var/shared-logs` in both containers. Ensure the namespace exists before creating the pod.",
+            "question": "Create a Pod named `multi-container-pod` in the `multi-container` namespace with \ntwo containers:\n1. Container 1 - \nName: `main-container`, \nImage: `nginx`\n2. Container 2 - \nName: `sidecar-container`, \nImage: `busybox`, \nCommand: `['sh', '-c', 'while true; do echo $(date) >> /var/shared-logs/app.log; sleep 5; done']`\n\nCreate a shared volume named `log-volume` that both containers can access. The sidecar must be able to write; the main container may mount it read-only. Mount this volume at `/var/shared-logs` in both containers. Ensure the namespace exists before creating the pod.",
             "concepts": ["multi-container-pods", "volumes", "namespaces"],
             "verification": [
                 {
@@ -347,14 +347,14 @@
                 },
                 {
                     "id": "2",
-                    "description": "All pods are in running state",
+                    "description": "All three replicas are updated, ready and available",
                     "verificationScriptFile": "q9_s3_validate_pods_running.sh",
                     "expectedOutput": "0",
                     "weightage": 3
                 },
                 {
                     "id": "3",
-                    "description": "Pods are using correct image",
+                    "description": "Deployment Pod template uses nginx:1.19",
                     "verificationScriptFile": "q9_s4_validate_pods_image.sh",
                     "expectedOutput": "0",
                     "weightage": 2
@@ -409,7 +409,7 @@
             "id": "11",
             "namespace": "security",
             "machineHostname": "ckad9999",
-            "question": "Create a Pod named `secure-app` in the `security` namespace with the following security configurations:\n\n1. Run as non-root user (UID: `1000`)\n2. Set security context to drop all capabilities\n3. Set `readOnlyRootFilesystem` to true\n4. Add a security context to the container to run as non-root\n5. Use the `busybox:1.36` image with command `sleep 3600` (a long-running workload that does not need a writable root filesystem)\n\nEnsure the namespace exists before creating the pod.",
+            "question": "Create a Pod named `secure-app` in the `security` namespace with the following security configurations:\n\n1. Run as non-root user (UID: `1000`)\n2. Set security context to drop all capabilities\n3. Set `readOnlyRootFilesystem` to true\n4. Add a security context to the container to run as non-root\n5. Use the `busybox:1.36` image with command `sleep 3600` (a long-running workload that does not need a writable root filesystem)\n\nEnsure the namespace exists before creating the pod, and ensure the Pod is Running and Ready.",
             "concepts": ["security-context", "pod-security", "container-security"],
             "verification": [
                 {
@@ -438,7 +438,14 @@
                     "description": "Security context is configured correctly",
                     "verificationScriptFile": "q11_s4_validate_security_context.sh",
                     "expectedOutput": "0",
-                    "weightage": 3
+                    "weightage": 2
+                },
+                {
+                    "id": "5",
+                    "description": "Pod is Running and Ready",
+                    "verificationScriptFile": "q11_s5_validate_pod_ready.sh",
+                    "expectedOutput": "0",
+                    "weightage": 1
                 }
             ]
         },
