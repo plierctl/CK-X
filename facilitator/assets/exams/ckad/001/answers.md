@@ -23,6 +23,7 @@ spec:
   accessModes:
     - ReadWriteOnce
   persistentVolumeReclaimPolicy: Retain
+  storageClassName: fast-storage
   hostPath:
     path: /mnt/data
 ```
@@ -328,7 +329,7 @@ You can check the cron job configuration:
 kubectl get cronjob log-cleaner -n workloads -o yaml
 ```
 
-## Question 12: Create a Pod named 'health-pod' in namespace 'workloads' using 'nginx' image with a liveness probe that checks the path /healthz on port 80 every 15 seconds, and a readiness probe that checks port 80 every 10 seconds
+## Question 12: Create a Pod named 'health-pod' in namespace 'workloads' using 'nginx' image with a liveness probe that checks the path / on port 80 every 15 seconds, and a readiness probe that checks port 80 every 10 seconds
 
 ```yaml
 apiVersion: v1
@@ -344,7 +345,7 @@ spec:
     - containerPort: 80
     livenessProbe:
       httpGet:
-        path: /healthz
+        path: /
         port: 80
       initialDelaySeconds: 30
       periodSeconds: 15
@@ -360,7 +361,7 @@ Save as `health-pod.yaml` and apply:
 kubectl apply -f health-pod.yaml
 ```
 
-## Question 13: Create a ClusterRole named 'pod-reader' that allows getting, watching, and listing pods. Then create a ClusterRoleBinding named 'read-pods' that grants this role to the user 'jane' in the namespace 'cluster-admin'
+## Question 13: Create a ClusterRole named 'pod-reader' that allows getting, watching, and listing pods. Then create a ClusterRoleBinding named 'read-pods' that grants this role to the cluster-scoped user 'jane'
 
 ```bash
 # Create the ClusterRole
@@ -381,7 +382,7 @@ rules:
 
 Create the ClusterRoleBinding:
 ```bash
-kubectl create clusterrolebinding read-pods --clusterrole=pod-reader --user=jane --namespace=cluster-admin
+kubectl create clusterrolebinding read-pods --clusterrole=pod-reader --user=jane
 ```
 
 Or using YAML:
