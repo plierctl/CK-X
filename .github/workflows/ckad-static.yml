@@ -18,6 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install validator test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq
       - run: node --test tests/check-ckad-exams.test.js
       - run: node scripts/check-ckad-exams.js
       - run: node --test tests/ckad-validator-regressions.test.js

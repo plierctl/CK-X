@@ -6,6 +6,16 @@ const os = require('node:os');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
+// These tests execute real Bash and jq, with kubectl replaced by a fixture.
+for (const executable of ['bash', 'jq']) {
+  const check = spawnSync(executable, ['--version'], {encoding: 'utf8'});
+  if (check.error || check.status !== 0) {
+    throw new Error('Missing or unusable test prerequisite: ' + executable +
+      '. Install Bash and jq (Fedora: sudo dnf install jq; Debian/Ubuntu: sudo apt install jq). ' +
+      'See docs/ckad-static-checks.md.');
+  }
+}
+
 const root = path.resolve(__dirname, '../facilitator/assets/exams/ckad');
 function grade(exam, script, resource, expected, apiFailure = false) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ckad-validator-'));
