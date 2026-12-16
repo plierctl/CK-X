@@ -436,7 +436,7 @@ Create pods and a NetworkPolicy:
 kubectl create namespace networking
 
 # Create the three pods
-cat <<EOF | kubectl apply -f -
+cat <<'EOF' | kubectl apply -f -
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -480,6 +480,25 @@ spec:
   containers:
   - name: nginx
     image: nginx
+    volumeMounts:
+    - name: config
+      mountPath: /etc/nginx/conf.d
+  volumes:
+  - name: config
+    configMap:
+      name: monitoring-nginx
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: monitoring-nginx
+  namespace: networking
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      location / { return 200 "ok"; }
+    }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

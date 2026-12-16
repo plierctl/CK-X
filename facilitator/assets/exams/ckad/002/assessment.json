@@ -365,7 +365,7 @@
             "id": "10",
             "namespace": "networking",
             "machineHostname": "ckad9999",
-            "question": "Create a NetworkPolicy in the `networking` namespace that restricts access to the `secure-db` pod with label `app=db` as follows:\n\n1. Allow ingress traffic only from pods with the label `role=frontend` on port `5432`\n2. Allow egress traffic only to pods with the label `role=monitoring` on port `8080`\n3. Deny all other traffic\n\nThen create three pods for testing:\n- A pod named `secure-db` with label `app=db` using image `postgres:12`\n- A pod named `frontend` with label `role=frontend` using image `nginx`\n- A pod named `monitoring` with label `role=monitoring` using image `nginx`\n\nEnsure the namespace exists before creating the resources.",
+            "question": "Create one or more NetworkPolicies in the `networking` namespace that restricts access to the `secure-db` pod with label `app=db` as follows (TCP, same namespace):\n\n1. Allow ingress traffic only from pods with the label `role=frontend` on port `5432`\n2. Allow egress traffic only to pods with the label `role=monitoring` on port `8080`\n3. Deny all other traffic\n\nThen create three pods for testing:\n- A pod named `secure-db` with label `app=db` using image `postgres:12` and environment variable `POSTGRES_PASSWORD=password`\n- A pod named `frontend` with label `role=frontend` using image `nginx`\n- A pod named `monitoring` with label `role=monitoring` using image `nginx`, configured to listen on TCP port 8080 (for example, by supplying an nginx configuration)\n\nEnsure the namespace exists before creating the resources.",
             "concepts": ["network-policies", "pods", "labels", "security"],
             "verification": [
                 {
@@ -384,7 +384,7 @@
                 },
                 {
                     "id": "3",
-                    "description": "NetworkPolicy exists with correct name",
+                    "description": "NetworkPolicy selects the database pod",
                     "verificationScriptFile": "q10_s3_validate_networkpolicy_exists.sh",
                     "expectedOutput": "0",
                     "weightage": 1
