@@ -10,7 +10,8 @@ kubectl get pod app-pod -n configuration -o json | jq -e '
         $explicit[0].valueFrom.configMapKeyRef.name == "app-config" and
         $explicit[0].valueFrom.configMapKeyRef.key == $key
       else
-        # A later envFrom source can override the value. Reject ambiguous additional sources.
-        ([ $c.envFrom[]? | select((.prefix // "") == "") ] | last | .configMapRef.name) == "app-config"
+        # A later envFrom source can override the value, so reject ambiguous ones.
+        # app-secret is safe: the question gives it only DB_USER and DB_PASSWORD.
+        ([ $c.envFrom[]? | select((.prefix // "") == "" and .secretRef.name != "app-secret") ] | last | .configMapRef.name) == "app-config"
       end))
 ' >/dev/null || { echo "Expected DB_HOST, DB_PORT and DB_NAME sourced from app-config"; exit 1; }

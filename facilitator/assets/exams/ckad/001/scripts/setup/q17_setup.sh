@@ -33,8 +33,12 @@ spec:
         image: nginx
         ports:
         - containerPort: 8080
+        # nginx listens on 80 by default; serve on 8080 so the Service's targetPort works.
         command: ["/bin/sh", "-c"]
-        args: ["nginx -g 'daemon off;' & echo 'Backend service running on port 8080' && sleep infinity"]
+        args:
+        - |
+          echo 'server { listen 8080; location / { default_type text/plain; return 200 "backend-app"; } }' > /etc/nginx/conf.d/default.conf
+          exec nginx -g 'daemon off;'
 EOF
 
 echo "Setup complete for Question 17: Created backend pods with label app=backend for the ClusterIP service"

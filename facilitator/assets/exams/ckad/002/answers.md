@@ -420,6 +420,9 @@ kubectl edit deployment broken-deployment -n troubleshooting
 kubectl get networkpolicies -n troubleshooting
 kubectl delete networkpolicy restrictive-policy -n troubleshooting
 
+# Fix 5: Scale to the required number of replicas
+kubectl scale deployment/broken-deployment --replicas=3 -n troubleshooting
+
 # Verify the fix
 kubectl rollout status deployment/broken-deployment -n troubleshooting
 ```

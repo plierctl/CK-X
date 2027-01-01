@@ -1,6 +1,7 @@
 #!/bin/bash
 set -o pipefail
-labels=$(kubectl get pod secure-db -n networking -o json | jq -ce '.metadata.labels') || exit 1
+# Pod creation is graded separately; without the Pod, grade against the labels the question specifies.
+labels=$(kubectl get pod secure-db -n networking -o json 2>/dev/null | jq -ce '.metadata.labels // {}') || labels='{"app":"db"}'
 kubectl get networkpolicy -n networking -o json | jq -e --argjson labels "$labels" 'def selector($labels):
   . as $s |
   all(($s.matchLabels // {} | to_entries)[]; $labels[.key] == .value) and

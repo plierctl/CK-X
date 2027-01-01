@@ -543,9 +543,9 @@ spec:
 
 ```
 
-Save as `loadbalancer-service.yaml` and apply:
+Save as `nodeport-service.yaml` and apply:
 ```bash
-kubectl apply -f loadbalancer-service.yaml
+kubectl apply -f nodeport-service.yaml
 ```
 
 ## Question 19: Create an Ingress resource named 'api-ingress' in namespace 'networking' that routes traffic from 'api.example.com' to the service 'api-service' on port 80
