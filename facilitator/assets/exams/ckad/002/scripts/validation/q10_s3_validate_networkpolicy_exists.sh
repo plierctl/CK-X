@@ -1,25 +1,14 @@
 #!/bin/bash
-
-# Validate that the NetworkPolicy exists with correct name
-# Since the question doesn't specify the exact name, we'll check for any NetworkPolicy that targets the secure-db pod
-NETWORK_POLICY=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[*].metadata.name}' 2>/dev/null)
-
-if [[ "$NETWORK_POLICY" != "" ]]; then
-    # At least one NetworkPolicy exists
-    
-    # Check if any NetworkPolicy targets the secure-db pod
-    # This is a simple check to see if any NetworkPolicy has a podSelector that matches app=db
-    DB_SELECTOR=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[*].spec.podSelector.matchLabels.app}' 2>/dev/null)
-    
-    if [[ "$DB_SELECTOR" == *"db"* ]]; then
-        # NetworkPolicy targeting the secure-db pod exists
-        exit 0
-    else
-        echo "No NetworkPolicy targeting the secure-db pod (app=db) exists in the 'networking' namespace"
-        exit 1
-    fi
-else
-    # No NetworkPolicy exists
-    echo "No NetworkPolicy exists in the 'networking' namespace"
-    exit 1
-fi 
+set -o pipefail
+labels=$(kubectl get pod secure-db -n networking -o json | jq -ce '.metadata.labels') || exit 1
+kubectl get networkpolicy -n networking -o json | jq -e --argjson labels "$labels" 'def selector($labels):
+  . as $s |
+  all(($s.matchLabels // {} | to_entries)[]; $labels[.key] == .value) and
+  all($s.matchExpressions[]?; . as $e |
+    if $e.operator == "In" then ($labels | has($e.key)) and (($e.values | index($labels[$e.key])) != null)
+    elif $e.operator == "NotIn" then (($e.values | index($labels[$e.key])) == null)
+    elif $e.operator == "Exists" then $labels | has($e.key)
+    elif $e.operator == "DoesNotExist" then ($labels | has($e.key) | not)
+    else false end);
+def selected: [.items[] | select(.spec.podSelector | selector($labels))];
+selected | length > 0' >/dev/null || { echo "No policy selects secure-db"; exit 1; }
