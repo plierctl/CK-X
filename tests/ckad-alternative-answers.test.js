@@ -2,32 +2,8 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const {spawnSync} = require('node:child_process');
-
-const root = path.resolve(__dirname, '../facilitator/assets/exams/ckad');
-
-// Runs the real grader with kubectl mocked per resource kind. A missing kind behaves like NotFound.
-function grade(exam, script, resources, expected, label) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ckad-followup-'));
-  try {
-    for (const [kind, value] of Object.entries(resources)) fs.writeFileSync(path.join(dir, kind + '.json'), JSON.stringify(value));
-    fs.writeFileSync(path.join(dir, 'kubectl'), `#!/bin/bash
-file="$MOCK_DIR/$2.json"
-[[ -f "$file" ]] || { echo "NotFound" >&2; exit 1; }
-for arg in "$@"; do
-  if [[ "$arg" == jsonpath=* ]]; then path="\${arg#jsonpath=\\{}"; jq -r "\${path%\\}}" "$file"; exit; fi
-done
-cat "$file"
-`, {mode: 0o755});
-    const result = spawnSync('bash', [path.join(root, exam, 'scripts/validation', script)], {
-      encoding: 'utf8', env: {...process.env, PATH: dir + path.delimiter + process.env.PATH, MOCK_DIR: dir}
-    });
-    assert.ifError(result.error);
-    assert.equal(result.status, expected ? 0 : 1, `${label}: ${script}\n${result.stdout}\n${result.stderr}`);
-  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
-}
+const {grade, root} = require('./helpers/grade');
 
 const SELECTS = 'q10_s3_validate_networkpolicy_exists.sh';
 const INGRESS = 'q10_s4_validate_networkpolicy_ingress.sh';
@@ -109,4 +85,8 @@ test('001 Q17 and Q18 workloads listen on the port the questions target', () => 
     assert.match(setup, /containerPort: 8080\b/, question);
     assert.match(setup, /listen 8080;/, question);
   }
+});
+test('both exams share the same grading helpers', () => {
+  const read = exam => fs.readFileSync(path.join(root, exam, 'scripts/validation/common.sh'), 'utf8');
+  assert.equal(read('001'), read('002'));
 });

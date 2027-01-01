@@ -1,21 +1,15 @@
 #!/bin/bash
-# Expected nginx livenessProbe: HTTP GET / on port 80, period 5s, initial delay 10s
-resource=$(kubectl get pod probes-pod -n observability -o json) || exit 1
+# Question 5, step 3: liveness probe sends HTTP GET / to port 80, starting after 10s, every 5s
+source "$(dirname "$0")/common.sh"
 
-if ! jq -e '
-    any(.spec.containers[]?;
-      . as $c | (.image | test("^(docker\\.io/(library/)?|index\\.docker\\.io/library/|library/)?nginx(:latest)?$")) and
-      (.livenessProbe as $p |
-        ($p.httpGet | type) == "object" and
-        ($p.httpGet.path // "/") == "/" and
-        ($p.httpGet.scheme // "HTTP") == "HTTP" and
-        $p.periodSeconds == 5 and
-        $p.initialDelaySeconds == 10 and
-        ($p.httpGet.port == 80 or
-        (($p.httpGet.port | type) == "string" and
-         any($c.ports[]?; .name == $p.httpGet.port and .containerPort == 80)))))
-' <<< "$resource" >/dev/null; then
-    echo "Expected nginx livenessProbe: HTTP GET / on port 80, period 5s, initial delay 10s"
-    jq -c '[.spec.containers[]? | {name, image, ports, livenessProbe}]' <<< "$resource" >&2
-    exit 1
-fi
+target pod probes-pod -n observability
+probe=.spec.containers[0].livenessProbe
+
+check "image" "nginx" "$(image_field .spec.containers[0].image)"
+check "path" "/" "$(field $probe.httpGet.path)"
+check "scheme" "HTTP" "$(field $probe.httpGet.scheme)"
+check "port" "80" "$(probe_port_field $probe.httpGet.port)"
+check "initialDelaySeconds" "10" "$(field $probe.initialDelaySeconds)"
+check "periodSeconds" "5" "$(field $probe.periodSeconds)"
+
+finish

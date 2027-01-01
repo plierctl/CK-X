@@ -1,16 +1,19 @@
 #!/bin/bash
-# Expected container-level non-root enforcement, read-only filesystem and all capabilities dropped without additions
-resource=$(kubectl get pod secure-app -n security -o json) || exit 1
+# Question 11, step 4: the container is non-root and read-only, with no capabilities
+source "$(dirname "$0")/common.sh"
 
-if ! jq -e '
-    (.spec.containers | length > 0) and
-    all(.spec.containers[]; .securityContext |
-      .runAsNonRoot == true and
-      .readOnlyRootFilesystem == true and
-      ((.capabilities.drop // []) | index("ALL") != null) and
-      ((.capabilities.add // []) | length == 0))
-' <<< "$resource" >/dev/null; then
-    echo "Expected container-level non-root enforcement, read-only filesystem and all capabilities dropped without additions"
-    jq -c '[.spec.containers[]? | {name, securityContext}]' <<< "$resource" >&2
-    exit 1
+target pod secure-app -n security
+context=.spec.containers[0].securityContext
+
+check "runAsNonRoot" "true" "$(field $context.runAsNonRoot)"
+check "readOnlyRootFilesystem" "true" "$(field $context.readOnlyRootFilesystem)"
+check "added capabilities" "" "$(field "$context.capabilities.add[*]")"
+
+# ALL must be in the list. Naming other capabilities as well is harmless.
+dropped=$(field "$context.capabilities.drop[*]")
+if [[ " $dropped " != *" ALL "* ]]; then
+  echo "❌ dropped capabilities: expected 'ALL', found '$dropped'"
+  failed=1
 fi
+
+finish

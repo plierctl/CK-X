@@ -1,16 +1,16 @@
 #!/bin/bash
-# Expected three updated, ready and available replicas of the current deployment generation
-resource=$(kubectl get deployment broken-deployment -n troubleshooting -o json) || exit 1
+# Question 9, step 2: all three replicas run the current version of the Deployment and are available
+source "$(dirname "$0")/common.sh"
 
-if ! jq -e '
-    .status.observedGeneration == .metadata.generation and
-    .spec.replicas == 3 and
-    .status.readyReplicas == 3 and
-    .status.availableReplicas == 3 and
-    .status.updatedReplicas == 3 and
-    .status.replicas == 3
-' <<< "$resource" >/dev/null; then
-    echo "Expected three updated, ready and available replicas of the current deployment generation"
-    jq -c '{generation: .metadata.generation, desired: .spec.replicas, status: .status}' <<< "$resource" >&2
-    exit 1
-fi
+target deployment broken-deployment -n troubleshooting
+
+# If these differ, Kubernetes has not processed the latest edit yet and the counts below are out of date.
+check "observedGeneration" "$(field .metadata.generation)" "$(field .status.observedGeneration)"
+
+check "requested replicas" "3" "$(field .spec.replicas)"
+check "current replicas" "3" "$(field .status.replicas)"
+check "updated replicas" "3" "$(field .status.updatedReplicas)"
+check "ready replicas" "3" "$(field .status.readyReplicas)"
+check "available replicas" "3" "$(field .status.availableReplicas)"
+
+finish

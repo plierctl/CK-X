@@ -1,20 +1,24 @@
 #!/bin/bash
-# Expected busybox:1.36 running sleep 3600 (direct or simple shell form)
-resource=$(kubectl get pod secure-app -n security -o json) || exit 1
+# Question 11, step 2: the container runs "sleep 3600" in busybox:1.36
+source "$(dirname "$0")/common.sh"
 
-if ! jq -e '
-    def sleep_command:
-      ((.command // []) + (.args // [])) as $cmd |
-      if ($cmd | length) == 2 then
-        ($cmd[0] | test("^(/bin/)?sleep$")) and $cmd[1] == "3600"
-      elif ($cmd | length) == 3 then
-        ($cmd[0] | test("^(/bin/)?(sh|ash)$")) and
-        $cmd[1] == "-c" and
-        ($cmd[2] | test("^\\s*(exec\\s+)?(/bin/)?sleep\\s+3600\\s*;?\\s*$"))
-      else false end;
-    any(.spec.containers[]?; (.image | test("^(docker\\.io/(library/)?|index\\.docker\\.io/library/|library/)?busybox:1\\.36$")) and sleep_command)
-' <<< "$resource" >/dev/null; then
-    echo "Expected busybox:1.36 running sleep 3600 (direct or simple shell form)"
-    jq -c '[.spec.containers[]? | {name, image, command, args}]' <<< "$resource" >&2
-    exit 1
-fi
+target pod secure-app -n security
+container=.spec.containers[0]
+
+check "image" "busybox:1.36" "$(image_field $container.image)"
+
+# The command can be split between command and args, so join them before comparing.
+full_command="$(field "$container.command[*]") $(field "$container.args[*]")"
+full_command=$(echo $full_command)  # unquoted on purpose: removes extra spaces
+
+case "$full_command" in
+  "sleep 3600" | "/bin/sleep 3600") ;;
+  "sh -c sleep 3600" | "/bin/sh -c sleep 3600") ;;
+  "sh -c exec sleep 3600" | "/bin/sh -c exec sleep 3600") ;;
+  *)
+    echo "❌ command: expected 'sleep 3600', found '$full_command'"
+    failed=1
+    ;;
+esac
+
+finish

@@ -1,40 +1,13 @@
 'use strict';
 const {test} = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const {spawnSync} = require('node:child_process');
+const {grade: gradeResources} = require('./helpers/grade');
 
-// These tests execute real Bash and jq, with kubectl replaced by a fixture.
-for (const executable of ['bash', 'jq']) {
-  const check = spawnSync(executable, ['--version'], {encoding: 'utf8'});
-  if (check.error || check.status !== 0) {
-    throw new Error('Missing or unusable test prerequisite: ' + executable +
-      '. Install Bash and jq (Fedora: sudo dnf install jq; Debian/Ubuntu: sudo apt install jq). ' +
-      'See docs/ckad-static-checks.md.');
-  }
-}
-
-const root = path.resolve(__dirname, '../facilitator/assets/exams/ckad');
-function grade(exam, script, resource, expected, apiFailure = false) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ckad-validator-'));
-  try {
-    fs.writeFileSync(path.join(dir, 'resource.json'), JSON.stringify(resource));
-    fs.writeFileSync(path.join(dir, 'kubectl'), '#!/bin/bash\nif [[ "$MOCK_FAILURE" == 1 ]]; then exit 1; fi\ncat "$MOCK_RESOURCE"\n', {mode: 0o755});
-    const result = spawnSync('bash', [path.join(root, exam, 'scripts/validation', script)], {
-      encoding: 'utf8',
-      env: {...process.env, PATH: dir + path.delimiter + process.env.PATH, MOCK_RESOURCE: path.join(dir, 'resource.json'), MOCK_FAILURE: apiFailure ? '1' : '0'}
-    });
-    assert.ifError(result.error);
-    assert.equal(result.status, expected ? 0 : 1, script + '\n' + result.stdout + '\n' + result.stderr);
-  } finally {
-    fs.rmSync(dir, {recursive: true, force: true});
-  }
-}
+// Each script here reads one resource, so offer the fixture under every kind they use.
+const grade = (exam, script, resource, expected, missing = false) =>
+  gradeResources(exam, script, missing ? {} : {pod: resource, pv: resource, deployment: resource}, expected);
 const pod = (...containers) => ({spec: {containers}});
 const nginx = (fields = {}) => ({name: 'nginx', image: 'nginx', ...fields});
-const probe = (handler, period, delay, port = 80) => ({[handler]: {port, ...(handler === 'httpGet' ? {path: '/'} : {})}, periodSeconds: period, initialDelaySeconds: delay});
+const probe = (handler, period, delay, port = 80) => ({[handler]: {port, ...(handler === 'httpGet' ? {path: '/', scheme: 'HTTP'} : {})}, periodSeconds: period, initialDelaySeconds: delay});
 
 test('001 Q2 creation credit remains independent of hostPath/class', () => {
   const pv = {spec: {hostPath: {path: '/wrong'}, storageClassName: 'wrong'}};
@@ -98,6 +71,8 @@ test('002 Q11 direct/split/shell sleep, UID override, capabilities and readiness
   grade('002',u,{spec:{...spec,containers:[{...base,securityContext:{runAsUser:0}}]}},false);
   const sc={runAsNonRoot:true,readOnlyRootFilesystem:true,capabilities:{drop:['ALL']}};
   grade('002',security,pod({...base,securityContext:sc}),true);
+  grade('002',security,pod({...base,securityContext:{...sc,capabilities:{drop:['ALL','NET_RAW']}}}),true);
+  grade('002',security,pod({...base,securityContext:{...sc,capabilities:{drop:['NET_RAW']}}}),false);
   grade('002',security,pod({...base,securityContext:{...sc,capabilities:{drop:['ALL'],add:['NET_BIND_SERVICE']}}}),false);
   grade('002',ready,{status:{phase:'Running',conditions:[{type:'Ready',status:'True'}]}},true);
   grade('002',ready,{status:{phase:'Running',conditions:[{type:'Ready',status:'False'}]}},false);

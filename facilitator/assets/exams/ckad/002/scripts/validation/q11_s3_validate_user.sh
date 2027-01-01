@@ -1,14 +1,15 @@
 #!/bin/bash
-# Expected effective UID 1000 for every application container
-resource=$(kubectl get pod secure-app -n security -o json) || exit 1
+# Question 11, step 3: the container runs as UID 1000
+source "$(dirname "$0")/common.sh"
 
-if ! jq -e '
-    .spec as $s |
-    ($s.containers | length > 0) and
-    all($s.containers[];
-      (.securityContext.runAsUser // $s.securityContext.runAsUser) == 1000)
-' <<< "$resource" >/dev/null; then
-    echo "Expected effective UID 1000 for every application container"
-    jq -c '{podUID: .spec.securityContext.runAsUser, containers: [.spec.containers[]? | {name, runAsUser: .securityContext.runAsUser}]}' <<< "$resource" >&2
-    exit 1
+target pod secure-app -n security
+
+# A container-level setting overrides the Pod-level one.
+uid=$(field .spec.containers[0].securityContext.runAsUser)
+if [ -z "$uid" ]; then
+  uid=$(field .spec.securityContext.runAsUser)
 fi
+
+check "runAsUser" "1000" "$uid"
+
+finish

@@ -52,3 +52,24 @@ Static checks validate the exam structure. Regression tests exercise selected
 grading scripts with positive, negative and alternative-solution fixtures.
 Neither establishes that an exercise is solvable or that its setup and reference
 answer work in a live cluster. Live Kubernetes acceptance testing is still needed.
+
+## Writing readable graders
+
+Graders in `ckad/001` and `ckad/002` can use the helpers in
+`scripts/validation/common.sh`. Each check is one line: what, expected, actual.
+
+```sh
+#!/bin/bash
+# Question 5, step 2: the Pod uses the nginx image
+source "$(dirname "$0")/common.sh"
+
+target pod probes-pod -n observability
+check "image" "nginx" "$(image_field .spec.containers[0].image)"
+finish
+```
+
+- Prefer one `check` per requirement over one long expression.
+- jq is fine when jsonpath cannot do the job. Avoid long chains: split the logic into
+  short, named, commented functions, as in `ckad/002/scripts/validation/q10_networkpolicy.jq`.
+- Keep `common.sh` identical in both exams. Each exam is packaged separately, and a test
+  checks that the copies match.

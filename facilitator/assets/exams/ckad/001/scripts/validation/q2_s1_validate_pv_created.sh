@@ -1,6 +1,7 @@
 #!/bin/bash
-# Award creation credit independently of PV configuration.
-if ! kubectl get pv pv-storage >/dev/null; then
-    echo "PersistentVolume pv-storage does not exist"
-    exit 1
-fi
+# Question 2, step 1: the PersistentVolume exists. Its settings are graded in later steps.
+source "$(dirname "$0")/common.sh"
+
+target pv pv-storage
+
+finish

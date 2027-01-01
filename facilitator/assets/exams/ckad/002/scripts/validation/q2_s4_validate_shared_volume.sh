@@ -1,21 +1,23 @@
 #!/bin/bash
-# Expected log-volume mounted at /var/shared-logs in both containers; sidecar mount must be writable
-resource=$(kubectl get pod multi-container-pod -n multi-container -o json) || exit 1
+# Question 2, step 4: both containers mount log-volume at /var/shared-logs
+source "$(dirname "$0")/common.sh"
 
-if ! jq -e '
-    . as $pod |
-    any(.spec.volumes[]?; .name == "log-volume") and
-    all(["main-container", "sidecar-container"][]; . as $name |
-      any($pod.spec.containers[]?;
-        .name == $name and
-        any(.volumeMounts[]?;
-          .name == "log-volume" and
-          .mountPath == "/var/shared-logs" and
-          (.subPath // "") == "" and
-          (.subPathExpr // "") == "" and
-          ($name == "main-container" or (.readOnly // false) == false))))
-' <<< "$resource" >/dev/null; then
-    echo "Expected log-volume mounted at /var/shared-logs in both containers; sidecar mount must be writable"
-    jq -c '{volumes: .spec.volumes, containers: [.spec.containers[]? | {name, volumeMounts}]}' <<< "$resource" >&2
-    exit 1
+target pod multi-container-pod -n multi-container
+
+check "volume" "log-volume" "$(field '.spec.volumes[?(@.name=="log-volume")].name')"
+
+for container in main-container sidecar-container; do
+  mount=".spec.containers[?(@.name==\"$container\")].volumeMounts[?(@.mountPath==\"/var/shared-logs\")]"
+
+  check "$container: volume at /var/shared-logs" "log-volume" "$(field "$mount.name")"
+  # With a subPath the containers could see different folders, so the volume would not be shared.
+  check "$container: subPath" "" "$(field "$mount.subPath")$(field "$mount.subPathExpr")"
+done
+
+# The loop leaves $mount on the sidecar. It writes the log, so its mount must not be read-only.
+if [ "$(field "$mount.readOnly")" = "true" ]; then
+  echo "❌ sidecar-container: the mount is read-only"
+  failed=1
 fi
+
+finish

@@ -1,17 +1,29 @@
 #!/bin/bash
-set -o pipefail
-# Accept envFrom, explicit key references, or a combination. Explicit env entries override envFrom.
-kubectl get pod app-pod -n configuration -o json | jq -e '
-  any(.spec.containers[]; . as $c |
-    all(["DB_HOST","DB_PORT","DB_NAME"][]; . as $key |
-      [ $c.env[]? | select(.name == $key) ] as $explicit |
-      if ($explicit | length) > 0 then
-        ($explicit | length) == 1 and
-        $explicit[0].valueFrom.configMapKeyRef.name == "app-config" and
-        $explicit[0].valueFrom.configMapKeyRef.key == $key
-      else
-        # A later envFrom source can override the value, so reject ambiguous ones.
-        # app-secret is safe: the question gives it only DB_USER and DB_PASSWORD.
-        ([ $c.envFrom[]? | select((.prefix // "") == "" and .secretRef.name != "app-secret") ] | last | .configMapRef.name) == "app-config"
-      end))
-' >/dev/null || { echo "Expected DB_HOST, DB_PORT and DB_NAME sourced from app-config"; exit 1; }
+# Question 4, step 4: the Pod gets DB_HOST, DB_PORT and DB_NAME from the app-config ConfigMap.
+# Two styles are valid, and they can be mixed:
+#   envFrom: import the whole ConfigMap
+#   env:     import one key at a time with configMapKeyRef (this wins if both set the same name)
+source "$(dirname "$0")/common.sh"
+
+target pod app-pod -n configuration
+container=.spec.containers[0]
+
+# If several ConfigMaps set the same name, the last one wins, so app-config must be last.
+envfrom_configmaps=$(field "$container.envFrom[*].configMapRef.name")
+last_configmap=${envfrom_configmaps##* }
+# A prefix would rename the variables, for example to APP_DB_HOST.
+prefix=$(field "$container.envFrom[?(@.configMapRef.name==\"app-config\")].prefix")
+
+for name in DB_HOST DB_PORT DB_NAME; do
+  env="$container.env[?(@.name==\"$name\")]"
+
+  if [ -n "$(field "$env.name")" ]; then
+    check "$name ConfigMap" "app-config" "$(field "$env.valueFrom.configMapKeyRef.name")"
+    check "$name key" "$name" "$(field "$env.valueFrom.configMapKeyRef.key")"
+  else
+    check "$name ConfigMap (envFrom)" "app-config" "$last_configmap"
+    check "$name prefix (envFrom)" "" "$prefix"
+  fi
+done
+
+finish
