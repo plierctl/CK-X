@@ -55,7 +55,7 @@ answer work in a live cluster. Live Kubernetes acceptance testing is still neede
 
 ## Writing readable graders
 
-Graders in `ckad/001` and `ckad/002` can use the helpers in
+Graders in the CKAD exams can use the helpers in
 `scripts/validation/common.sh`. Each check is one line: what, expected, actual.
 
 ```sh
@@ -71,5 +71,18 @@ finish
 - Prefer one `check` per requirement over one long expression.
 - jq is fine when jsonpath cannot do the job. Avoid long chains: split the logic into
   short, named, commented functions, as in `ckad/002/scripts/validation/q10_networkpolicy.jq`.
-- Keep `common.sh` identical in both exams. Each exam is packaged separately, and a test
+- Keep `common.sh` identical in all CKAD exams. Each exam is packaged separately, and a test
   checks that the copies match.
+
+## Live tests
+
+`scripts/live-test-exam.sh ckad/003` runs an exam on a real cluster. Use a throwaway one,
+because the script deletes and recreates the exam's namespaces. It checks that:
+
+1. An exam without answers earns no points.
+2. Plausible mistakes, listed in `tests/live/ckad-003-wrong-answers.md`, fail.
+3. The model answers in `answers.md` pass every grader.
+
+To support this, a new exam needs setup scripts that can be run again, and `answers.md` needs
+one `## Question N` heading per question, with the solution in `bash` blocks. Mark commands that
+should not run automatically as `text`.

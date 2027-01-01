@@ -21,6 +21,16 @@
         "examDurationInMinutes": 120
       },
       {
+        "id": "ckad-003",
+        "assetPath": "assets/exams/ckad/003",
+        "name": "CKAD Comprehensive Lab - 3",
+        "category": "CKAD",
+        "description": "16 original tasks weighted like the official curriculum: canary releases, Kustomize, sidecars, API deprecations, RBAC, quotas, Pod Security and troubleshooting.",
+        "warmUpTimeInSeconds": 260,
+        "difficulty": "Hard",
+        "examDurationInMinutes": 120
+      },
+      {
         "id": "cks-001",
         "assetPath": "assets/exams/cks/001",
         "name": "CKS Practice Lab - Kubernetes Security Essentials",

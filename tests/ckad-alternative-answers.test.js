@@ -86,9 +86,10 @@ test('001 Q17 and Q18 workloads listen on the port the questions target', () => 
     assert.match(setup, /listen 8080;/, question);
   }
 });
-test('both exams share the same grading helpers', () => {
+test('all CKAD exams share the same grading helpers', () => {
   const read = exam => fs.readFileSync(path.join(root, exam, 'scripts/validation/common.sh'), 'utf8');
   assert.equal(read('001'), read('002'));
+  assert.equal(read('001'), read('003'));
 });
 test('image checks accept short and full Docker Hub names, and nothing else', () => {
   const check = (image, expected) => grade('002', 'q5_s2_validate_pod.sh', {pod: {spec: {containers: [{name: 'c', image}]}}}, expected, String(image));

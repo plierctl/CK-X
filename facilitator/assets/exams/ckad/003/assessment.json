@@ -1,0 +1,549 @@
+{
+  "questions": [
+    {
+      "id": "1",
+      "namespace": "docker-images",
+      "machineHostname": "ckad9999",
+      "question": "The folder `/tmp/exam/q1` contains a `Dockerfile` and the script it runs.\n\n1. Change the `Dockerfile` so that the container runs as user ID `1001` and has the environment variable `APP_VERSION` set to `2.0`\n2. Build the image with the tag `orchard-web:2.0`, using Docker\n3. Save the image to the archive `/tmp/exam/q1/orchard-web.tar`\n\nDo not change `greet.sh`. You do not need to run the image in the cluster.",
+      "concepts": [
+        "container-images",
+        "dockerfile",
+        "security"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The image runs as user 1001",
+          "verificationScriptFile": "q1_s1_validate_image_user.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "The image sets APP_VERSION",
+          "verificationScriptFile": "q1_s2_validate_image_env.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "The image was saved to an archive with its tag",
+          "verificationScriptFile": "q1_s3_validate_image_archive.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "namespace": "fleet",
+      "machineHostname": "ckad9999",
+      "question": "The platform team needs an agent named `node-agent` in the `fleet` namespace.\n\n- Exactly one copy must run on every node, including nodes that are added to the cluster later\n- Use the image `busybox:1.36` and the command `sleep infinity`\n- The agent must see the node's own `/var/log` folder at `/host/log`, and must not be able to change it\n\nChoose the most suitable kind of workload and create it.",
+      "concepts": [
+        "workloads",
+        "scheduling",
+        "volumes"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The right kind of workload runs the agent",
+          "verificationScriptFile": "q2_s1_validate_workload.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "One agent is ready on every node",
+          "verificationScriptFile": "q2_s2_validate_every_node.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "The node's /var/log is mounted read-only at /host/log",
+          "verificationScriptFile": "q2_s3_validate_host_logs.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "3",
+      "namespace": "bakery",
+      "machineHostname": "ckad9999",
+      "question": "The Deployment `orders` in the `bakery` namespace writes its log to a file, so `kubectl logs` shows nothing.\n\nAdd a container named `log-tail` to the Deployment:\n\n- Use the image `busybox:1.36` and the command `tail -F /var/log/app/orders.log`\n- It must read the log from the volume that the application already uses\n- It must start **before** the `app` container, and keep running for as long as the Pod does\n\nDo not change the `app` container.",
+      "concepts": [
+        "sidecar",
+        "multi-container-pods",
+        "logging",
+        "volumes"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Log-tail starts before the app and keeps running",
+          "verificationScriptFile": "q3_s1_validate_sidecar.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Log-tail shares the app's log folder",
+          "verificationScriptFile": "q3_s2_validate_shared_logs.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "The new Pod is running and log-tail prints the orders",
+          "verificationScriptFile": "q3_s3_validate_log_output.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "namespace": "market",
+      "machineHostname": "ckad9999",
+      "question": "The Deployment `storefront-stable` in the `market` namespace serves the online shop through the Service `storefront`. Version `1.27` should be tried out on a small share of the traffic first.\n\n1. Create a Deployment named `storefront-canary` that uses the image `nginx:1.27-alpine`. Its Pods must have the labels `app=storefront` and `track=canary`\n2. Run `5` Pods in total across both versions, with `20%` of them running the new version\n3. Make the Service `storefront` send traffic to the Pods of both versions\n\nDo not change the image of `storefront-stable`.",
+      "concepts": [
+        "canary",
+        "deployments",
+        "services",
+        "labels"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The canary runs one Pod of the new version",
+          "verificationScriptFile": "q4_s1_validate_canary.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "The stable version runs the other four Pods",
+          "verificationScriptFile": "q4_s2_validate_stable.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "The Service sends traffic to both versions",
+          "verificationScriptFile": "q4_s3_validate_traffic.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "5",
+      "namespace": "finance",
+      "machineHostname": "ckad9999",
+      "question": "Two Deployments in the `finance` namespace need attention.\n\n1. Configure `ledger` so that an update never drops below the requested number of available Pods, and never creates more than `1` extra Pod\n2. Then update `ledger` to the image `nginx:1.27-alpine`\n3. The latest update of `invoice` is stuck. Return `invoice` to its most recent working revision",
+      "concepts": [
+        "rolling-updates",
+        "rollbacks",
+        "deployments"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Ledger updates one Pod at a time without losing capacity",
+          "verificationScriptFile": "q5_s1_validate_strategy.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Ledger runs the new image",
+          "verificationScriptFile": "q5_s2_validate_update.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Invoice is back on its last working revision",
+          "verificationScriptFile": "q5_s3_validate_rollback.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "6",
+      "namespace": "catalog-prod",
+      "machineHostname": "ckad9999",
+      "question": "The folder `/tmp/exam/q6/base` contains a Kustomize base for an application named `catalog`.\n\nCreate an overlay in `/tmp/exam/q6/overlays/prod` that builds on this base and makes these changes:\n\n- All resources are created in the namespace `catalog-prod`\n- All resource names start with `prod-`\n- The Deployment has `3` replicas\n- The image tag is `1.27-alpine`\n\nDo not change any file in the base. Then deploy the overlay to the cluster. The namespace already exists.",
+      "concepts": [
+        "kustomize",
+        "deployments"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The overlay produces the production settings",
+          "verificationScriptFile": "q6_s1_validate_overlay.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "The overlay builds on the base, and the base was not changed",
+          "verificationScriptFile": "q6_s2_validate_base.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "The production version is running",
+          "verificationScriptFile": "q6_s3_validate_deployed.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "7",
+      "namespace": "archive",
+      "machineHostname": "ckad9999",
+      "question": "The manifest `/tmp/exam/q7/legacy.yaml` was written for an old version of Kubernetes, and this cluster rejects it.\n\n1. Create a corrected copy at `/tmp/exam/q7/fixed.yaml` that uses API versions this cluster supports\n2. Keep the names, the schedule and the routing the same\n3. Apply the corrected manifest\n\nThe Service behind the Ingress will be created by another team, so it does not exist yet.",
+      "concepts": [
+        "api-deprecations",
+        "cronjobs",
+        "ingress"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The new manifest only uses APIs this cluster has",
+          "verificationScriptFile": "q7_s1_validate_manifest.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "The CronJob and PodDisruptionBudget exist with the same settings",
+          "verificationScriptFile": "q7_s2_validate_cronjob_and_pdb.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "The Ingress exists with the same routing",
+          "verificationScriptFile": "q7_s3_validate_ingress.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "8",
+      "namespace": "alerts",
+      "machineHostname": "ckad9999",
+      "question": "The Deployment `notifier` in the `alerts` namespace keeps restarting.\n\n1. Find the error message that the application prints, and save that line to `/tmp/exam/q8/error.txt`\n2. Fix the Deployment. The value it needs already exists in the ConfigMap `notifier-config`. Read it from there instead of typing it into the Deployment\n\nDo not change the ConfigMap or the container's start command.",
+      "concepts": [
+        "debugging",
+        "logs",
+        "configmaps"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The error message was found",
+          "verificationScriptFile": "q8_s1_validate_error.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "The missing setting comes from the ConfigMap",
+          "verificationScriptFile": "q8_s2_validate_config.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Notifier runs, and its start command was not changed",
+          "verificationScriptFile": "q8_s3_validate_running.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "9",
+      "namespace": "imports",
+      "machineHostname": "ckad9999",
+      "question": "Four worker Pods run in the `imports` namespace with the label `tier=worker`. One of them has reported a checksum problem in its log.\n\n1. Find that Pod, and write its name to `/tmp/exam/q9/pod.txt`\n2. Add the label `quarantine=true` to that Pod, and to no other Pod",
+      "concepts": [
+        "logs",
+        "labels",
+        "troubleshooting"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The failing worker was found",
+          "verificationScriptFile": "q9_s1_validate_pod_name.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Only the failing worker is in quarantine",
+          "verificationScriptFile": "q9_s2_validate_label.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "namespace": "audit",
+      "machineHostname": "ckad9999",
+      "question": "The Deployment `inventory-reader` in the `audit` namespace uses the Kubernetes API. It needs to `get` and `list` Pods and to `get` ConfigMaps, only in its own namespace.\n\n1. Create a ServiceAccount named `inventory-sa`\n2. Give it exactly the permissions described above and nothing more. Name the Role `inventory-role` and the RoleBinding `inventory-binding`\n3. Make the Deployment use this ServiceAccount",
+      "concepts": [
+        "serviceaccounts",
+        "rbac",
+        "authorization"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The Deployment runs with the new ServiceAccount",
+          "verificationScriptFile": "q10_s1_validate_service_account.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "The ServiceAccount can do what the application needs",
+          "verificationScriptFile": "q10_s2_validate_allowed.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "The ServiceAccount can do nothing else",
+          "verificationScriptFile": "q10_s3_validate_denied.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "namespace": "sandbox-team",
+      "machineHostname": "ckad9999",
+      "question": "The Deployment `render` in the `sandbox-team` namespace should have `3` replicas, but it has no Pods.\n\n1. Find out why. Fix it by giving each container a request of `100m` CPU and `128Mi` memory, and a limit of `200m` CPU and `256Mi` memory\n2. Create a LimitRange named `container-defaults`, so that containers that do not specify resources get a default request of `50m` CPU and `64Mi` memory, and a default limit of `100m` CPU and `128Mi` memory\n\nDo not change the ResourceQuota.",
+      "concepts": [
+        "resource-quotas",
+        "limit-ranges",
+        "resource-limits"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Render has the requested resources",
+          "verificationScriptFile": "q11_s1_validate_resources.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "All replicas run within the original quota",
+          "verificationScriptFile": "q11_s2_validate_running.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Containers without resources get defaults",
+          "verificationScriptFile": "q11_s3_validate_limitrange.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "namespace": "edge",
+      "machineHostname": "ckad9999",
+      "question": "The Deployment `gateway` in the `edge` namespace should have `2` replicas, but the cluster refuses to create its Pods.\n\n1. Find out which rules the Pods break\n2. Change the Deployment so that its Pods are accepted and run. The container must run as user ID `10001`\n\nDo not change the namespace, the image or the command.",
+      "concepts": [
+        "security-context",
+        "pod-security",
+        "admission-control"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The container runs as user 10001",
+          "verificationScriptFile": "q12_s1_validate_user.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "The container has no extra privileges",
+          "verificationScriptFile": "q12_s2_validate_hardening.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "The Pods run, and the namespace rules were not relaxed",
+          "verificationScriptFile": "q12_s3_validate_admitted.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "13",
+      "namespace": "reports",
+      "machineHostname": "ckad9999",
+      "question": "An application in the `reports` namespace expects its token and its settings in a single folder.\n\n1. Create a Secret named `api-token` with the key `token`. Its value is the content of the file `/tmp/exam/q13/token.txt`\n2. Create a Pod named `reporter` with the image `busybox:1.36` and the command `sleep infinity`\n3. Use **one** volume, mounted at `/etc/report`, that contains both the Secret `api-token` and the existing ConfigMap `report-settings`\n4. Files in the volume must have the mode `0400` by default",
+      "concepts": [
+        "secrets",
+        "configmaps",
+        "projected-volumes"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The Secret holds the token",
+          "verificationScriptFile": "q13_s1_validate_secret.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "One volume at /etc/report combines the Secret and the ConfigMap",
+          "verificationScriptFile": "q13_s2_validate_volume.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "3",
+          "description": "The Pod is ready",
+          "verificationScriptFile": "q13_s3_validate_running.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "14",
+      "namespace": "travel",
+      "machineHostname": "ckad9999",
+      "question": "The `travel` namespace contains two Services: `web` and `api`.\n\nCreate an Ingress named `travel-ingress` for the host `travel.example.com`, using the ingress class `traefik`:\n\n- Requests to `/api`, and to paths below it, go to the Service `api`\n- All other requests go to the Service `web`\n\nUse the ports that the Services already have.",
+      "concepts": [
+        "ingress",
+        "services",
+        "routing"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The Ingress uses the right class and host",
+          "verificationScriptFile": "q14_s1_validate_ingress.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "/api goes to the api Service",
+          "verificationScriptFile": "q14_s2_validate_api_route.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "3",
+          "description": "/ goes to the web Service",
+          "verificationScriptFile": "q14_s3_validate_web_route.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "15",
+      "namespace": "clinic",
+      "machineHostname": "ckad9999",
+      "question": "Three Pods run in the `clinic` namespace: `frontend`, `api` and `db`. The NetworkPolicies there are correct, but they currently block all traffic between the Pods.\n\nMake these connections possible:\n\n- `frontend` can reach `api`\n- `api` can reach `db`\n\nAll other traffic between the Pods must stay blocked. Do not change, create or delete any NetworkPolicy.",
+      "concepts": [
+        "network-policies",
+        "labels",
+        "troubleshooting"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The NetworkPolicies recognise the frontend Pod",
+          "verificationScriptFile": "q15_s1_validate_frontend.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "The NetworkPolicies recognise the api Pod",
+          "verificationScriptFile": "q15_s2_validate_api.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "The NetworkPolicies recognise the db Pod",
+          "verificationScriptFile": "q15_s3_validate_db.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "4",
+          "description": "Traffic can flow and the NetworkPolicies were not changed",
+          "verificationScriptFile": "q15_s4_validate_policies.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "16",
+      "namespace": "library",
+      "machineHostname": "ckad9999",
+      "question": "The Service `search` in the `library` namespace does not answer requests. The application itself works, and listens on port `80`.\n\nFind and fix every problem, so that the Service sends requests to both Pods of the Deployment `search`. There is more than one problem.\n\nDo not change the image, or the port that the container declares.",
+      "concepts": [
+        "services",
+        "readiness-probes",
+        "troubleshooting"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The search Pods are ready",
+          "verificationScriptFile": "q16_s1_validate_ready.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "The Service points to the port the application uses",
+          "verificationScriptFile": "q16_s2_validate_endpoints.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "3",
+          "description": "The Service answers requests",
+          "verificationScriptFile": "q16_s3_validate_response.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    }
+  ]
+}

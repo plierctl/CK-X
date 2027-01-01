@@ -53,6 +53,14 @@ check() {
   fi
 }
 
+# Check that the target Deployment has finished rolling out with this many Pods.
+check_rollout() {
+  check "observedGeneration" "$(field .metadata.generation)" "$(field .status.observedGeneration)"
+  check "current replicas" "$1" "$(field .status.replicas)"
+  check "updated replicas" "$1" "$(field .status.updatedReplicas)"
+  check "available replicas" "$1" "$(field .status.availableReplicas)"
+}
+
 finish() {
   exit "$failed"
 }
