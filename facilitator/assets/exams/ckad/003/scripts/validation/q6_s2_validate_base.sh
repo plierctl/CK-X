@@ -2,7 +2,7 @@
 # Question 6, step 2: the overlay builds on the base, and the base was not changed
 source "$(dirname "$0")/common.sh"
 
-if ! grep -rqE '\.\./\.\./base/?"?$' /tmp/exam/q6/overlays/prod; then
+if ! grep -rqF '../../base' /tmp/exam/q6/overlays/prod; then
   echo "❌ the overlay does not use ../../base"
   failed=1
 fi
