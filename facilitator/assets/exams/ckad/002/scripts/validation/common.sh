@@ -23,13 +23,13 @@ field() {
 }
 
 # Like field, but for an image: "docker.io/library/nginx:latest" is printed as "nginx".
+# Each line removes a part only if it is there, so a short name like "nginx" is unchanged.
 image_field() {
   local image
   image=$(field "$1")
-  image=${image#index.}
-  image=${image#docker.io/}
+  image=${image#docker.io/}   # "#" removes from the start
   image=${image#library/}
-  echo "${image%:latest}"
+  echo "${image%:latest}"     # "%" removes from the end
 }
 
 # Like field, but for a probe port in the first container.

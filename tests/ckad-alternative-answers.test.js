@@ -90,3 +90,8 @@ test('both exams share the same grading helpers', () => {
   const read = exam => fs.readFileSync(path.join(root, exam, 'scripts/validation/common.sh'), 'utf8');
   assert.equal(read('001'), read('002'));
 });
+test('image checks accept short and full Docker Hub names, and nothing else', () => {
+  const check = (image, expected) => grade('002', 'q5_s2_validate_pod.sh', {pod: {spec: {containers: [{name: 'c', image}]}}}, expected, String(image));
+  for (const image of ['nginx', 'nginx:latest', 'library/nginx', 'docker.io/nginx', 'docker.io/library/nginx:latest']) check(image, true);
+  for (const image of ['nginx:1.19', 'bitnami/nginx', 'ghcr.io/foo/nginx:latest', 'localhost:5000/nginx', 'index.nginx', undefined]) check(image, false);
+});
