@@ -1,31 +1,19 @@
 #!/bin/bash
 
-# Check if Helm is installed
-if ! command -v helm &> /dev/null; then
-  echo "❌ Helm is not available on this system"
-  exit 1
-fi
+# Validate that the nginx chart from Bitnami is installed and running
+REPOSITORIES=$(helm repo list 2>/dev/null)
+STATUS=$(helm status nginx-release -n helm-basics 2>/dev/null)
+AVAILABLE=$(kubectl get deployments -n helm-basics -l app.kubernetes.io/instance=nginx-release -o jsonpath='{.items[*].status.availableReplicas}' 2>/dev/null)
 
-# Check if Bitnami repository is added
-REPO_EXISTS=$(helm repo list | grep bitnami | wc -l)
-if [[ "$REPO_EXISTS" -eq 0 ]]; then
-  echo "❌ Bitnami repository is not added to Helm"
-  exit 1
+if [[ "$REPOSITORIES" == *"https://charts.bitnami.com/bitnami"* &&
+      "$STATUS" == *"STATUS: deployed"* &&
+      "$AVAILABLE" == "1" ]]; then
+    exit 0
+else
+    echo "The release 'nginx-release' is not installed correctly."
+    echo "Found repositories: $REPOSITORIES (should include https://charts.bitnami.com/bitnami)"
+    echo "Found available replicas: $AVAILABLE (expected: 1)"
+    echo "Found release (should include 'STATUS: deployed'):"
+    echo "$STATUS"
+    exit 1
 fi
-
-# Check if the nginx chart is installed
-RELEASE_EXISTS=$(helm list -n helm-basics | grep nginx-release | wc -l)
-if [[ "$RELEASE_EXISTS" -eq 0 ]]; then
-  echo "❌ nginx chart is not installed in the 'helm-basics' namespace"
-  exit 1
-fi
-
-# Check if pods related to the release are running
-PODS_RUNNING=$(kubectl get pods -n helm-basics -l app.kubernetes.io/instance=nginx-release | grep Running | wc -l)
-if [[ "$PODS_RUNNING" -eq 0 ]]; then
-  echo "❌ No pods from the nginx release are running"
-  exit 1
-fi
-
-echo "✅ Helm chart 'nginx' is installed correctly in the 'helm-basics' namespace"
-exit 0 

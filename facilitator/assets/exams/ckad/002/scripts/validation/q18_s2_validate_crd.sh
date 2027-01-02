@@ -1,40 +1,30 @@
 #!/bin/bash
 
-# Check if the CRD exists
-kubectl get crd applications.training.ckad.io &> /dev/null
-if [[ $? -ne 0 ]]; then
-  echo "❌ CRD 'applications.training.ckad.io' not found"
-  exit 1
-fi
+# Validate the names, the version and the required fields of the CRD
+GROUP=$(kubectl get crd applications.training.ckad.io -o jsonpath='{.spec.group}' 2>/dev/null)
+KIND=$(kubectl get crd applications.training.ckad.io -o jsonpath='{.spec.names.kind}' 2>/dev/null)
+SCOPE=$(kubectl get crd applications.training.ckad.io -o jsonpath='{.spec.scope}' 2>/dev/null)
 
-# Check group
-GROUP=$(kubectl get crd applications.training.ckad.io -o jsonpath='{.spec.group}')
-if [[ "$GROUP" != "training.ckad.io" ]]; then
-  echo "❌ CRD has incorrect group. Expected 'training.ckad.io', got '$GROUP'"
-  exit 1
-fi
+# Get the schema of version v1
+IMAGE_TYPE=$(kubectl get crd applications.training.ckad.io -o jsonpath='{.spec.versions[?(@.name=="v1")].schema.openAPIV3Schema.properties.spec.properties.image.type}' 2>/dev/null)
+REPLICAS_TYPE=$(kubectl get crd applications.training.ckad.io -o jsonpath='{.spec.versions[?(@.name=="v1")].schema.openAPIV3Schema.properties.spec.properties.replicas.type}' 2>/dev/null)
+REQUIRED=$(kubectl get crd applications.training.ckad.io -o jsonpath='{.spec.versions[?(@.name=="v1")].schema.openAPIV3Schema.properties.spec.required[*]}' 2>/dev/null)
 
-# Check kind
-KIND=$(kubectl get crd applications.training.ckad.io -o jsonpath='{.spec.names.kind}')
-if [[ "$KIND" != "Application" ]]; then
-  echo "❌ CRD has incorrect kind. Expected 'Application', got '$KIND'"
-  exit 1
+if [[ "$GROUP" == "training.ckad.io" &&
+      "$KIND" == "Application" &&
+      "$SCOPE" == "Namespaced" &&
+      "$IMAGE_TYPE" == "string" &&
+      "$REPLICAS_TYPE" == "integer" &&
+      "$REQUIRED" == *"image"* &&
+      "$REQUIRED" == *"replicas"* ]]; then
+    exit 0
+else
+    echo "CRD 'applications.training.ckad.io' is not correct."
+    echo "Found group: $GROUP (expected: training.ckad.io)"
+    echo "Found kind: $KIND (expected: Application)"
+    echo "Found scope: $SCOPE (expected: Namespaced)"
+    echo "Found type of spec.image: $IMAGE_TYPE (expected: string)"
+    echo "Found type of spec.replicas: $REPLICAS_TYPE (expected: integer)"
+    echo "Found required fields: $REQUIRED (should include image and replicas)"
+    exit 1
 fi
-
-# Check scope
-SCOPE=$(kubectl get crd applications.training.ckad.io -o jsonpath='{.spec.scope}')
-if [[ "$SCOPE" != "Namespaced" ]]; then
-  echo "❌ CRD has incorrect scope. Expected 'Namespaced', got '$SCOPE'"
-  exit 1
-fi
-
-# Check for required fields in schema
-# This is a simple check - in a real scenario we would do more validation
-SCHEMA=$(kubectl get crd applications.training.ckad.io -o jsonpath='{.spec.versions[*].schema.openAPIV3Schema.properties.spec.properties}')
-if [[ "$SCHEMA" != *"image"* || "$SCHEMA" != *"replicas"* ]]; then
-  echo "❌ CRD schema should define 'image' and 'replicas' fields"
-  exit 1
-fi
-
-echo "✅ CRD 'applications.training.ckad.io' is configured correctly"
-exit 0 

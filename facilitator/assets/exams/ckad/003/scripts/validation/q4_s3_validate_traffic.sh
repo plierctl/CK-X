@@ -6,8 +6,8 @@
 PODS=$(kubectl get endpointslices -n market -l kubernetes.io/service-name=storefront -o jsonpath='{.items[*].endpoints[?(@.conditions.ready==true)].targetRef.name}' 2>/dev/null)
 
 # Count the Pods of each version
-STABLE=$(echo "$PODS" | grep -o "storefront-stable" | wc -l)
-CANARY=$(echo "$PODS" | grep -o "storefront-canary" | wc -l)
+STABLE=$(grep -o "storefront-stable" <<< "$PODS" | wc -l)
+CANARY=$(grep -o "storefront-canary" <<< "$PODS" | wc -l)
 
 if [[ "$STABLE" -eq 4 && "$CANARY" -eq 1 ]]; then
     exit 0

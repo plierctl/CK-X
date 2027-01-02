@@ -75,8 +75,9 @@ fi
 
 - Do not share helper files between graders. A little repetition is easier to read.
 - Write out the resource name and namespace, so that a command can be copied and run by hand.
-- Use jq only when jsonpath cannot do the job. Save the result of each short step in a variable
-  instead of writing one long chain, as in `ckad/002/scripts/validation/q10_s4_validate_networkpolicy_ingress.sh`.
+- Avoid pipe chains. To check a list of rules, compare the whole value with the expected one,
+  as in `ckad/002/scripts/validation/q10_s4_validate_networkpolicy_ingress.sh`.
+- Check what the question asks for, and fail if it is not there. Do not print a warning and pass.
 
 ## Live tests
 
