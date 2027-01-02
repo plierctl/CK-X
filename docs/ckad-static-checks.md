@@ -75,6 +75,8 @@ fi
 
 - Do not share helper files between graders. A little repetition is easier to read.
 - Write out the resource name and namespace, so that a command can be copied and run by hand.
-- Avoid pipe chains. To check a list of rules, compare the whole value with the expected one,
+- Short pipes are fine, and so is jq. When a chain gets hard to follow, split it into steps and
+  save each result in a variable with a clear name.
+- To check a list of rules, compare the whole value with the expected one,
   as in `ckad/002/scripts/validation/q10_s4_validate_networkpolicy_ingress.sh`.
 - Check what the question asks for, and fail if it is not there. Do not print a warning and pass.
