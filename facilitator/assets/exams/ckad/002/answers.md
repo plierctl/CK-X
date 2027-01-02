@@ -44,7 +44,7 @@ Create a multi-container pod with a shared volume:
 kubectl create namespace multi-container
 
 # Create multi-container pod with shared volume
-cat <<EOF | kubectl apply -f -
+cat <<'EOF' | kubectl apply -f -
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -61,16 +61,13 @@ spec:
     image: nginx
     volumeMounts:
     - name: log-volume
-      mountPath: /var/log
-    - name: log-volume
-      mountPath: /var/log/nginx
-      subPath: nginx
+      mountPath: /var/shared-logs
   - name: sidecar-container
     image: busybox
-    command: ['sh', '-c', 'while true; do echo $(date) >> /var/log/app.log; sleep 5; done']
+    command: ['sh', '-c', 'while true; do echo $(date) >> /var/shared-logs/app.log; sleep 5; done']
     volumeMounts:
     - name: log-volume
-      mountPath: /var/log
+      mountPath: /var/shared-logs
   volumes:
   - name: log-volume
     emptyDir: {}
@@ -211,7 +208,7 @@ spec:
         memory: 256Mi
     livenessProbe:
       httpGet:
-        path: /healthz
+        path: /
         port: 80
       initialDelaySeconds: 10
       periodSeconds: 5
@@ -423,6 +420,9 @@ kubectl edit deployment broken-deployment -n troubleshooting
 kubectl get networkpolicies -n troubleshooting
 kubectl delete networkpolicy restrictive-policy -n troubleshooting
 
+# Fix 5: Scale to the required number of replicas
+kubectl scale deployment/broken-deployment --replicas=3 -n troubleshooting
+
 # Verify the fix
 kubectl rollout status deployment/broken-deployment -n troubleshooting
 ```
@@ -436,7 +436,7 @@ Create pods and a NetworkPolicy:
 kubectl create namespace networking
 
 # Create the three pods
-cat <<EOF | kubectl apply -f -
+cat <<'EOF' | kubectl apply -f -
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -480,6 +480,25 @@ spec:
   containers:
   - name: nginx
     image: nginx
+    volumeMounts:
+    - name: config
+      mountPath: /etc/nginx/conf.d
+  volumes:
+  - name: config
+    configMap:
+      name: monitoring-nginx
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: monitoring-nginx
+  namespace: networking
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      location / { return 200 "ok"; }
+    }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -537,8 +556,9 @@ spec:
     runAsUser: 1000
     runAsNonRoot: true
   containers:
-  - name: nginx
-    image: nginx:alpine
+  - name: app
+    image: busybox:1.36
+    command: ["sleep", "3600"]
     securityContext:
       capabilities:
         drop: ["ALL"]

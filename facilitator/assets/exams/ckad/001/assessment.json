@@ -41,7 +41,7 @@
             "id": "2",
             "namespace": "storage-test",
             "machineHostname": "ckad9999",
-            "question": "For this storage-related task, you need to provision persistent storage resources. \n\nCreate a PersistentVolume named `pv-storage` with exactly `1Gi` capacity. Configure it with access mode `ReadWriteOnce` to allow read-write access by a single node. \n\nUse `hostPath` type pointing to the directory `/mnt/data` on the node. \n\nSet the reclaim policy to `Retain` so that the storage resource is not automatically deleted when the PV is released. \n\nThis PV will be used by applications requiring persistent storage in the cluster.",
+            "question": "For this storage-related task, you need to provision persistent storage resources. \n\nCreate a PersistentVolume named `pv-storage` with exactly `1Gi` capacity. Configure it with access mode `ReadWriteOnce` to allow read-write access by a single node. \n\nUse `hostPath` type pointing to the directory `/mnt/data` on the node. \n\nSet the reclaim policy to `Retain` so that the storage resource is not automatically deleted when the PV is released. \n\nThis PV will be used by applications requiring persistent storage in the cluster.\n\nSet `storageClassName: fast-storage` so the volume can satisfy the claim in Question 4.",
             "concepts": ["persistent-volumes", "storage", "hostPath"],
             "verification": [
                 {
@@ -49,7 +49,7 @@
                     "description": "PersistentVolume is created",
                     "verificationScriptFile": "q2_s1_validate_pv_created.sh",
                     "expectedOutput": "0",
-                    "weightage": 2
+                    "weightage": 1
                 },
                 {
                     "id": "2",
@@ -71,6 +71,13 @@
                     "verificationScriptFile": "q2_s4_validate_pv_reclaim_policy.sh",
                     "expectedOutput": "0",
                     "weightage": 1
+                },
+                {
+                    "id": "5",
+                    "description": "PV has correct hostPath and StorageClass",
+                    "verificationScriptFile": "q2_s5_validate_pv_path_and_class.sh",
+                    "expectedOutput": "0",
+                    "weightage": 1
                 }
             ]
         },
@@ -78,7 +85,7 @@
             "id": "3",
             "namespace": "storage-test",
             "machineHostname": "ckad9999",
-            "question": "As part of optimizing storage resources in the cluster, create a StorageClass named `fast-storage` that will dynamically provision storage resources. \n\nUse the provisioner `kubernetes.io/no-provisioner` for this local storage class. \n\nSet the volumeBindingMode to `WaitForFirstConsumer` to delay volume binding until a pod using the PVC is created. \n\nThis storage class will be used for applications that require optimized local storage performance.",
+            "question": "As part of optimizing storage resources in the cluster, create a StorageClass named `fast-storage` that will bind statically provisioned local storage. \n\nUse the provisioner `kubernetes.io/no-provisioner` for this local storage class. \n\nSet the volumeBindingMode to `WaitForFirstConsumer` to delay volume binding until a pod using the PVC is created. \n\nThis storage class will be used for applications that require optimized local storage performance.",
             "concepts": ["storage-class", "provisioners", "volume-binding"],
             "verification": [
                 {
@@ -341,7 +348,7 @@
             "id": "12",
             "namespace": "workloads",
             "machineHostname": "ckad9999",
-            "question": "To ensure application reliability, the team needs to implement health checking for a critical service. \n\nCreate a Pod named `health-pod` in namespace `workloads` using the `emilevauge/whoami` image with the following health monitoring configuration: \n\n1) A liveness probe that performs an HTTP GET request to the path `/healthz` on port `80` every `15` seconds to determine if the container is alive. If this check fails, Kubernetes will restart the container. \n\n2) A readiness probe that checks if the container is ready to serve traffic by testing if port `80` is open and accepting connections every 10 seconds. \n\nConfigure appropriate initial delay, timeout, and failure threshold values based on best practices.",
+            "question": "To ensure application reliability, the team needs to implement health checking for a critical service. \n\nCreate a Pod named `health-pod` in namespace `workloads` using the `nginx` image with the following health monitoring configuration: \n\n1) A liveness probe that performs an HTTP GET request to the path `/` on port `80` every `15` seconds to determine if the container is alive. If this check fails, Kubernetes will restart the container. \n\n2) A readiness probe that checks if the container is ready to serve traffic by testing if port `80` is open and accepting connections every 10 seconds. \n\nConfigure appropriate initial delay, timeout, and failure threshold values based on best practices.",
             "concepts": ["pods", "probes", "liveness-probe", "readiness-probe", "health-checks"],
             "verification": [
                 {
@@ -371,7 +378,7 @@
             "id": "13",
             "namespace": "cluster-admin",
             "machineHostname": "ckad9999",
-            "question": "In the `cluster-admin` namespace, implement proper access control and security segmentation in the cluster by configuring RBAC resources. \n\nFirst, create a `ClusterRole` named `pod-reader` that defines a set of permissions for pod operations. This role should specifically allow three operations on pods: `get` (view individual pods), `watch` (receive notifications about pod changes), and `list` (view collections of pods). \n\nNext, create a `ClusterRoleBinding` named `read-pods` that associates this role with the user `jane` in the namespace `cluster-admin`. \n\nThis binding will grant user `Jane` read-only access to pod resources across all namespaces in the cluster, following the principle of least privilege while allowing her to perform her monitoring duties.",
+            "question": "Implement proper access control and security segmentation in the cluster by configuring RBAC resources. \n\nFirst, create a `ClusterRole` named `pod-reader` that defines a set of permissions for pod operations. This role should specifically allow three operations on pods: `get` (view individual pods), `watch` (receive notifications about pod changes), and `list` (view collections of pods). \n\nNext, create a `ClusterRoleBinding` named `read-pods` that associates this role with the cluster-scoped user `jane`. \n\nThis binding will grant user `Jane` read-only access to pod resources across all namespaces in the cluster, following the principle of least privilege while allowing her to perform her monitoring duties.",
             "concepts": ["rbac", "cluster-role", "cluster-role-binding", "authorization"],
             "verification": [
                 {

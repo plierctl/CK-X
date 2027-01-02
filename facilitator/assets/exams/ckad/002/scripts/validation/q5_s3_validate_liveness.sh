@@ -1,38 +1,32 @@
 #!/bin/bash
 
-# Validate that the liveness probe is configured correctly
-POD=$(kubectl get pod probes-pod -n observability -o jsonpath='{.metadata.name}' 2>/dev/null)
+# Validate that the liveness probe sends HTTP GET / to port 80, starting after 10s, every 5s
 
-if [[ "$POD" == "probes-pod" ]]; then
-    # Pod exists, now check liveness probe
-    # Check liveness probe type
-    LIVENESS_TYPE=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].livenessProbe.httpGet}' 2>/dev/null)
-    
-    # Check liveness probe path
-    LIVENESS_PATH=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].livenessProbe.httpGet.path}' 2>/dev/null)
-    
-    # Check liveness probe port
-    LIVENESS_PORT=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].livenessProbe.httpGet.port}' 2>/dev/null)
-    
-    # Check liveness probe initialDelaySeconds
-    LIVENESS_DELAY=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].livenessProbe.initialDelaySeconds}' 2>/dev/null)
-    
-    # Check liveness probe periodSeconds
-    LIVENESS_PERIOD=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].livenessProbe.periodSeconds}' 2>/dev/null)
-    
-    if [[ "$LIVENESS_PATH" == "/healthz" && "$LIVENESS_PORT" == "80" && "$LIVENESS_DELAY" == "10" && "$LIVENESS_PERIOD" == "5" ]]; then
-        # Liveness probe is configured correctly
-        exit 0
-    else
-        echo "Liveness probe is not configured correctly."
-        echo "Found path: $LIVENESS_PATH (expected: /healthz)"
-        echo "Found port: $LIVENESS_PORT (expected: 80)"
-        echo "Found initialDelaySeconds: $LIVENESS_DELAY (expected: 10)"
-        echo "Found periodSeconds: $LIVENESS_PERIOD (expected: 5)"
-        exit 1
-    fi
+# A probe can use the name of port 80 instead of the number
+PORT_80_NAME=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].ports[?(@.containerPort==80)].name}' 2>/dev/null)
+
+# Get the image and the probe settings
+IMAGE=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].image}' 2>/dev/null)
+PROBE_PATH=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].livenessProbe.httpGet.path}' 2>/dev/null)
+PROBE_SCHEME=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].livenessProbe.httpGet.scheme}' 2>/dev/null)
+PROBE_PORT=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].livenessProbe.httpGet.port}' 2>/dev/null)
+PROBE_DELAY=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].livenessProbe.initialDelaySeconds}' 2>/dev/null)
+PROBE_PERIOD=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].livenessProbe.periodSeconds}' 2>/dev/null)
+
+if [[ ("$IMAGE" == "nginx" || "$IMAGE" == "nginx:latest") &&
+      "$PROBE_PATH" == "/" &&
+      "$PROBE_SCHEME" == "HTTP" &&
+      ("$PROBE_PORT" == "80" || "$PROBE_PORT" == "$PORT_80_NAME") &&
+      "$PROBE_DELAY" == "10" &&
+      "$PROBE_PERIOD" == "5" ]]; then
+    exit 0
 else
-    # Pod does not exist
-    echo "Pod 'probes-pod' does not exist in the 'observability' namespace"
+    echo "The liveness probe is not configured correctly."
+    echo "Found image: $IMAGE (expected: nginx)"
+    echo "Found path: $PROBE_PATH (expected: /)"
+    echo "Found scheme: $PROBE_SCHEME (expected: HTTP)"
+    echo "Found port: $PROBE_PORT (expected: 80)"
+    echo "Found initialDelaySeconds: $PROBE_DELAY (expected: 10)"
+    echo "Found periodSeconds: $PROBE_PERIOD (expected: 5)"
     exit 1
-fi 
+fi

@@ -1,41 +1,23 @@
 #!/bin/bash
 
-# Check if the output file exists
-if [[ ! -f "/tmp/pod-images.txt" ]]; then
-  echo "❌ File '/tmp/pod-images.txt' not found"
-  exit 1
+# Validate that /tmp/pod-images.txt lists name, namespace and image of the Pods in all namespaces
+FILE=/tmp/pod-images.txt
+
+# The ".*" between the words allows any number of spaces
+if ! grep -q "nginx-pod.*custom-columns-demo.*nginx:1.19" $FILE; then
+    echo "$FILE does not list nginx-pod with its namespace and image."
+    exit 1
 fi
 
-# Check if the file has content
-if [[ ! -s "/tmp/pod-images.txt" ]]; then
-  echo "❌ File '/tmp/pod-images.txt' is empty"
-  exit 1
+if ! grep -q "busybox-pod.*custom-columns-demo.*busybox:latest" $FILE; then
+    echo "$FILE does not list busybox-pod with its namespace and image."
+    exit 1
 fi
 
-# Check if the file contains custom column headers
-if ! grep -q "POD.*NAMESPACE.*IMAGE" /tmp/pod-images.txt; then
-  echo "❌ File should contain column headers for POD, NAMESPACE, and IMAGE"
-  exit 1
+# Pods in kube-system show that all namespaces are included
+if ! grep -q "kube-system" $FILE; then
+    echo "$FILE does not list Pods from all namespaces."
+    exit 1
 fi
 
-# Check if our sample pods are listed
-if ! grep -q "nginx-pod.*custom-columns-demo.*nginx:1.19" /tmp/pod-images.txt; then
-  echo "❌ File should contain nginx-pod from custom-columns-demo namespace with image nginx:1.19"
-  exit 1
-fi
-
-if ! grep -q "busybox-pod.*custom-columns-demo.*busybox" /tmp/pod-images.txt; then
-  echo "❌ File should contain busybox-pod from custom-columns-demo namespace"
-  exit 1
-fi
-
-# Check if the file contains pods from other namespaces
-# This is a simplistic check - in a real scenario we'd verify actual pods from other namespaces
-NAMESPACE_COUNT=$(grep -v "custom-columns-demo" /tmp/pod-images.txt | grep -v "NAMESPACE" | wc -l)
-if [[ "$NAMESPACE_COUNT" -eq 0 ]]; then
-  echo "❌ File should contain pods from namespaces other than custom-columns-demo"
-  exit 1
-fi
-
-echo "✅ pod-images.txt file exists with correct custom column format"
-exit 0 
+exit 0

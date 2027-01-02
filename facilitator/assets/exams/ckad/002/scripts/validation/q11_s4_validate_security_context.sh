@@ -1,22 +1,21 @@
 #!/bin/bash
 
-# Validate that security context is configured correctly
-# Check readOnlyRootFilesystem
+# Validate that the container is non-root and read-only, with no capabilities
+NON_ROOT=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].securityContext.runAsNonRoot}' 2>/dev/null)
 READONLY_ROOT=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].securityContext.readOnlyRootFilesystem}' 2>/dev/null)
+DROPPED=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].securityContext.capabilities.drop[*]}' 2>/dev/null)
+ADDED=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].securityContext.capabilities.add[*]}' 2>/dev/null)
 
-# Check if capabilities are dropped
-DROP_ALL=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].securityContext.capabilities.drop}' 2>/dev/null)
-
-if [[ "$READONLY_ROOT" == "true" ]]; then
-    # readOnlyRootFilesystem is configured correctly
-    if [[ "$DROP_ALL" == *"ALL"* ]]; then
-        # Capabilities are dropped correctly
-        exit 0
-    else
-        echo "Pod 'secure-app' does not drop all capabilities. Found: $DROP_ALL"
-        exit 1
-    fi
+if [[ "$NON_ROOT" == "true" &&
+      "$READONLY_ROOT" == "true" &&
+      "$DROPPED" == *"ALL"* &&
+      "$ADDED" == "" ]]; then
+    exit 0
 else
-    echo "Pod 'secure-app' does not have readOnlyRootFilesystem set to true. Found: $READONLY_ROOT"
+    echo "The security context is not configured correctly."
+    echo "Found runAsNonRoot: $NON_ROOT (expected: true)"
+    echo "Found readOnlyRootFilesystem: $READONLY_ROOT (expected: true)"
+    echo "Found dropped capabilities: $DROPPED (expected: ALL)"
+    echo "Found added capabilities: $ADDED (expected: none)"
     exit 1
-fi 
+fi

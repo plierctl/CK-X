@@ -1,30 +1,22 @@
 #!/bin/bash
 
-# Validate that the NetworkPolicy has correct ingress rules
-# First find the NetworkPolicy that targets the secure-db pod
-NP_NAME=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[?(@.spec.podSelector.matchLabels.app=="db")].metadata.name}' 2>/dev/null)
+# Validate that the only allowed ingress is from role=frontend on TCP port 5432.
+# NetworkPolicies add up, so this reads the ingress rules of all policies in the namespace.
+# Comparing the whole list of rules makes sure that nothing else is allowed.
+EXPECTED='[{"from":[{"podSelector":{"matchLabels":{"role":"frontend"}}}],"ports":[{"port":5432,"protocol":"TCP"}]}]'
+INGRESS=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[*].spec.ingress}' 2>/dev/null)
 
-if [[ "$NP_NAME" != "" ]]; then
-    # NetworkPolicy targeting the secure-db pod exists
-    
-    # Check the ingress rule
-    # Check if it has a 'from' section with podSelector.matchLabels.role=frontend
-    FROM_SELECTOR=$(kubectl get networkpolicy $NP_NAME -n networking -o jsonpath='{.spec.ingress[*].from[*].podSelector.matchLabels.role}' 2>/dev/null)
-    
-    # Check if it specifies port 5432
-    PORT=$(kubectl get networkpolicy $NP_NAME -n networking -o jsonpath='{.spec.ingress[*].ports[*].port}' 2>/dev/null)
-    
-    if [[ "$FROM_SELECTOR" == *"frontend"* && "$PORT" == *"5432"* ]]; then
-        # NetworkPolicy has correct ingress rules
-        exit 0
-    else
-        echo "NetworkPolicy '$NP_NAME' does not have correct ingress rules."
-        echo "Found from selector: $FROM_SELECTOR (should include 'frontend')"
-        echo "Found port: $PORT (should include 5432)"
-        exit 1
-    fi
+# One of the policies must apply to the secure-db Pod (app=db), and the policies must restrict ingress
+POLICIES=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[?(@.spec.podSelector.matchLabels.app=="db")].metadata.name}' 2>/dev/null)
+TYPES=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[*].spec.policyTypes[*]}' 2>/dev/null)
+
+if [[ "$INGRESS" == "$EXPECTED" && "$POLICIES" != "" && "$TYPES" == *"Ingress"* ]]; then
+    exit 0
 else
-    # No NetworkPolicy targeting the secure-db pod exists
-    echo "No NetworkPolicy targeting the secure-db pod (app=db) exists in the 'networking' namespace"
+    echo "The ingress rules for the secure-db Pod are not correct."
+    echo "Found:    $INGRESS"
+    echo "Expected: $EXPECTED"
+    echo "Found policies for app=db: $POLICIES (expected: at least one)"
+    echo "Found policy types: $TYPES (should include Ingress)"
     exit 1
-fi 
+fi

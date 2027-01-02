@@ -1,60 +1,28 @@
 #!/bin/bash
-# Validate that the 'health-pod' in namespace 'workloads' has a correctly configured readiness probe
 
-NAMESPACE="workloads"
-POD_NAME="health-pod"
+# Validate that the readiness probe opens a TCP connection to port 80 every 10 seconds
 
-# Check if the pod exists
-kubectl get pod $POD_NAME -n $NAMESPACE > /dev/null 2>&1
-if [ $? -ne 0 ]; then
-  echo "❌ Pod '$POD_NAME' not found in namespace '$NAMESPACE'"
-  exit 1
+# A probe can use the name of port 80 instead of the number
+PORT_80_NAME=$(kubectl get pod health-pod -n workloads -o jsonpath='{.spec.containers[0].ports[?(@.containerPort==80)].name}' 2>/dev/null)
+
+# Get the image and the probe settings
+IMAGE=$(kubectl get pod health-pod -n workloads -o jsonpath='{.spec.containers[0].image}' 2>/dev/null)
+PROBE_PORT=$(kubectl get pod health-pod -n workloads -o jsonpath='{.spec.containers[0].readinessProbe.tcpSocket.port}' 2>/dev/null)
+PROBE_PERIOD=$(kubectl get pod health-pod -n workloads -o jsonpath='{.spec.containers[0].readinessProbe.periodSeconds}' 2>/dev/null)
+
+if [[ -z "$PROBE_PORT" ]]; then
+    echo "The readiness probe does not use a TCP socket."
+    exit 1
 fi
 
-# Check if readiness probe is configured
-READINESS_PROBE=$(kubectl get pod $POD_NAME -n $NAMESPACE -o jsonpath='{.spec.containers[0].readinessProbe}' 2>/dev/null)
-
-if [ -z "$READINESS_PROBE" ]; then
-  echo "❌ Readiness probe not configured for pod '$POD_NAME'"
-  exit 1
+if [[ ("$IMAGE" == "nginx" || "$IMAGE" == "nginx:latest") &&
+      ("$PROBE_PORT" == "80" || "$PROBE_PORT" == "$PORT_80_NAME") &&
+      "$PROBE_PERIOD" == "10" ]]; then
+    exit 0
+else
+    echo "The readiness probe is not configured correctly."
+    echo "Found image: $IMAGE (expected: nginx)"
+    echo "Found port: $PROBE_PORT (expected: 80)"
+    echo "Found periodSeconds: $PROBE_PERIOD (expected: 10)"
+    exit 1
 fi
-
-# The readiness probe should be a TCP socket check
-TCP_SOCKET=$(kubectl get pod $POD_NAME -n $NAMESPACE -o jsonpath='{.spec.containers[0].readinessProbe.tcpSocket}' 2>/dev/null)
-
-if [ -z "$TCP_SOCKET" ]; then
-  echo "❌ Readiness probe is not configured to use TCP socket check"
-  exit 1
-fi
-
-# Check the port
-PROBE_PORT=$(kubectl get pod $POD_NAME -n $NAMESPACE -o jsonpath='{.spec.containers[0].readinessProbe.tcpSocket.port}' 2>/dev/null)
-
-if [ "$PROBE_PORT" != "80" ] && [ "$PROBE_PORT" != "http" ]; then
-  echo "❌ Readiness probe port is not configured correctly. Expected '80' or 'http', got '$PROBE_PORT'"
-  exit 1
-fi
-
-# Check period seconds (should be 10s as specified in the question)
-PERIOD_SECONDS=$(kubectl get pod $POD_NAME -n $NAMESPACE -o jsonpath='{.spec.containers[0].readinessProbe.periodSeconds}' 2>/dev/null)
-
-if [ -z "$PERIOD_SECONDS" ]; then
-  PERIOD_SECONDS="10"  # Default value if not specified
-fi
-
-if [ "$PERIOD_SECONDS" != "10" ]; then
-  echo "⚠️  Readiness probe periodSeconds is set to '$PERIOD_SECONDS', but '10' was specified in the requirements"
-fi
-
-# All checks passed
-echo "✅ Readiness probe correctly configured to check TCP port $PROBE_PORT"
-echo "✅ Probe configured with periodSeconds: $PERIOD_SECONDS"
-
-# Additional probe details for informational purposes
-INITIAL_DELAY=$(kubectl get pod $POD_NAME -n $NAMESPACE -o jsonpath='{.spec.containers[0].readinessProbe.initialDelaySeconds}' 2>/dev/null)
-TIMEOUT=$(kubectl get pod $POD_NAME -n $NAMESPACE -o jsonpath='{.spec.containers[0].readinessProbe.timeoutSeconds}' 2>/dev/null)
-FAILURE_THRESHOLD=$(kubectl get pod $POD_NAME -n $NAMESPACE -o jsonpath='{.spec.containers[0].readinessProbe.failureThreshold}' 2>/dev/null)
-
-echo "ℹ️  Additional probe settings - initialDelaySeconds: ${INITIAL_DELAY:-N/A}, timeoutSeconds: ${TIMEOUT:-N/A}, failureThreshold: ${FAILURE_THRESHOLD:-N/A}"
-
-exit 0 

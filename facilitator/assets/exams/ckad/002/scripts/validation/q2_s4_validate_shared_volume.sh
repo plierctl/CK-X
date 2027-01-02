@@ -1,24 +1,27 @@
 #!/bin/bash
 
-# Validate that the shared volume is configured correctly
-# Check if volume exists
-VOLUME_NAME=$(kubectl get pod multi-container-pod -n multi-container -o jsonpath='{.spec.volumes[?(@.name=="log-volume")].name}' 2>/dev/null)
+# Validate that both containers mount log-volume at /var/shared-logs
 
-if [[ "$VOLUME_NAME" == "log-volume" ]]; then
-    # Volume exists, now check if it's mounted in both containers
-    MAIN_CONTAINER_MOUNT=$(kubectl get pod multi-container-pod -n multi-container -o jsonpath='{.spec.containers[?(@.name=="main-container")].volumeMounts[?(@.name=="log-volume")]}' 2>/dev/null)
-    SIDECAR_CONTAINER_MOUNT=$(kubectl get pod multi-container-pod -n multi-container -o jsonpath='{.spec.containers[?(@.name=="sidecar-container")].volumeMounts[?(@.name=="log-volume")].mountPath}' 2>/dev/null)
+# Get the name of the volume that each container mounts there
+MAIN_VOLUME=$(kubectl get pod multi-container-pod -n multi-container -o jsonpath='{.spec.containers[?(@.name=="main-container")].volumeMounts[?(@.mountPath=="/var/shared-logs")].name}' 2>/dev/null)
+SIDECAR_VOLUME=$(kubectl get pod multi-container-pod -n multi-container -o jsonpath='{.spec.containers[?(@.name=="sidecar-container")].volumeMounts[?(@.mountPath=="/var/shared-logs")].name}' 2>/dev/null)
 
-    if [[ "$MAIN_CONTAINER_MOUNT" == *"/var/log"* && "$SIDECAR_CONTAINER_MOUNT" == "/var/log" ]]; then
-        # Both containers have the volume mounted at the correct path
-        exit 0
-    else
-        echo "Volume mounts are not configured correctly."
-        echo "Main container mount path: $MAIN_CONTAINER_MOUNT (expected: /var/log)"
-        echo "Sidecar container mount path: $SIDECAR_CONTAINER_MOUNT (expected: /var/log)"
-        exit 1
-    fi
+# The sidecar writes the log, so its mount must not be read-only
+SIDECAR_READONLY=$(kubectl get pod multi-container-pod -n multi-container -o jsonpath='{.spec.containers[?(@.name=="sidecar-container")].volumeMounts[?(@.mountPath=="/var/shared-logs")].readOnly}' 2>/dev/null)
+
+# With a subPath, the containers could see different folders of the volume
+SUBPATHS=$(kubectl get pod multi-container-pod -n multi-container -o jsonpath='{.spec.containers[*].volumeMounts[?(@.mountPath=="/var/shared-logs")].subPath}' 2>/dev/null)
+
+if [[ "$MAIN_VOLUME" == "log-volume" &&
+      "$SIDECAR_VOLUME" == "log-volume" &&
+      "$SIDECAR_READONLY" != "true" &&
+      "$SUBPATHS" == "" ]]; then
+    exit 0
 else
-    echo "Volume 'log-volume' does not exist in pod 'multi-container-pod'"
+    echo "The shared volume is not configured correctly."
+    echo "Found volume in main-container: $MAIN_VOLUME (expected: log-volume)"
+    echo "Found volume in sidecar-container: $SIDECAR_VOLUME (expected: log-volume)"
+    echo "Found readOnly in sidecar-container: $SIDECAR_READONLY (expected: not true)"
+    echo "Found subPath: $SUBPATHS (expected: none)"
     exit 1
 fi

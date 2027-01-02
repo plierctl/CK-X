@@ -1,13 +1,12 @@
 #!/bin/bash
 
-# Validate that the nginx-pod is using the nginx image
+# Validate that the Pod uses the nginx image
 IMAGE=$(kubectl get pod nginx-pod -n core-concepts -o jsonpath='{.spec.containers[0].image}' 2>/dev/null)
 
-if [[ "$IMAGE" == *"nginx"* ]]; then
-    # Pod is using the correct image
+if [[ "$IMAGE" == "nginx" || "$IMAGE" == "nginx:latest" ]]; then
     exit 0
 else
-    # Pod is using a different image
-    echo "Pod 'nginx-pod' is not using the nginx image. Found: $IMAGE"
+    echo "Pod 'nginx-pod' does not use the correct image."
+    echo "Found image: $IMAGE (expected: nginx)"
     exit 1
-fi 
+fi

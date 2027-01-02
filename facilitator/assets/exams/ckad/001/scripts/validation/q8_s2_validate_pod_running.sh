@@ -22,7 +22,7 @@ if [ "$POD_STATUS" != "Running" ]; then
 fi
 
 # Check if the container has the correct CPU and memory limits
-CONTAINER_NAME=$(kubectl get pod $POD_NAME -n $NAMESPACE -o jsonpath='{.spec.containers[0].name}')
+CONTAINER_NAME="cpu-consumer"  # by name, so container order does not matter
 CPU_LIMIT=$(kubectl get pod $POD_NAME -n $NAMESPACE -o jsonpath="{.spec.containers[?(@.name==\"$CONTAINER_NAME\")].resources.limits.cpu}")  
 MEMORY_LIMIT=$(kubectl get pod $POD_NAME -n $NAMESPACE -o jsonpath="{.spec.containers[?(@.name==\"$CONTAINER_NAME\")].resources.limits.memory}")
 

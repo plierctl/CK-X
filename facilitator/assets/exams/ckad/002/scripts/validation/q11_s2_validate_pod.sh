@@ -1,20 +1,25 @@
 #!/bin/bash
 
-# Validate that the secure-app pod exists
-POD=$(kubectl get pod secure-app -n security -o jsonpath='{.metadata.name}' 2>/dev/null)
+# Validate that the container runs "sleep 3600" in the image busybox:1.36
+IMAGE=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].image}' 2>/dev/null)
 
-if [[ "$POD" == "secure-app" ]]; then
-    # Pod exists, now check the image
-    IMAGE=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].image}' 2>/dev/null)
-    if [[ "$IMAGE" == "nginx:alpine" ]]; then
-        # Image is correct
-        exit 0
-    else
-        echo "Pod 'secure-app' does not use the 'nginx:alpine' image. Found: $IMAGE"
-        exit 1
-    fi
-else
-    # Pod does not exist
-    echo "Pod 'secure-app' does not exist in the 'security' namespace"
+# The command can be split between command and args, so put them together
+COMMAND=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].command[*]}' 2>/dev/null)
+ARGS=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].args[*]}' 2>/dev/null)
+FULL_COMMAND=$(echo $COMMAND $ARGS)
+
+if [[ "$IMAGE" != "busybox:1.36" ]]; then
+    echo "Pod 'secure-app' does not use the correct image. Found: $IMAGE (expected: busybox:1.36)"
     exit 1
-fi 
+fi
+
+# Running the command through a shell is fine too
+if [[ "$FULL_COMMAND" == "sleep 3600" ||
+      "$FULL_COMMAND" == "/bin/sleep 3600" ||
+      "$FULL_COMMAND" == "sh -c sleep 3600" ||
+      "$FULL_COMMAND" == "/bin/sh -c sleep 3600" ]]; then
+    exit 0
+else
+    echo "Pod 'secure-app' does not run the correct command. Found: $FULL_COMMAND (expected: sleep 3600)"
+    exit 1
+fi

@@ -1,20 +1,17 @@
 #!/bin/bash
 
-# Validate that the secure-app pod runs as non-root user (UID 1000)
-POD_SECURITY_CONTEXT=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.securityContext.runAsUser}' 2>/dev/null)
+# Validate that the container runs as user 1000
+CONTAINER_USER=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].securityContext.runAsUser}' 2>/dev/null)
+POD_USER=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.securityContext.runAsUser}' 2>/dev/null)
 
-if [[ "$POD_SECURITY_CONTEXT" == "1000" ]]; then
-    # Pod runs with UID 1000
+# The setting on the container wins. Without one, the setting on the Pod applies.
+if [[ "$CONTAINER_USER" == "1000" ]]; then
+    exit 0
+elif [[ "$CONTAINER_USER" == "" && "$POD_USER" == "1000" ]]; then
     exit 0
 else
-    # Not running as UID 1000 at pod level, check container level
-    CONTAINER_SECURITY_CONTEXT=$(kubectl get pod secure-app -n security -o jsonpath='{.spec.containers[0].securityContext.runAsUser}' 2>/dev/null)
-    
-    if [[ "$CONTAINER_SECURITY_CONTEXT" == "1000" ]]; then
-        # Container runs with UID 1000
-        exit 0
-    else
-        echo "Pod 'secure-app' does not run as UID 1000. Found pod: $POD_SECURITY_CONTEXT, container: $CONTAINER_SECURITY_CONTEXT"
-        exit 1
-    fi
-fi 
+    echo "Pod 'secure-app' does not run as the correct user."
+    echo "Found runAsUser on the container: $CONTAINER_USER (expected: 1000)"
+    echo "Found runAsUser on the Pod: $POD_USER (expected: 1000)"
+    exit 1
+fi

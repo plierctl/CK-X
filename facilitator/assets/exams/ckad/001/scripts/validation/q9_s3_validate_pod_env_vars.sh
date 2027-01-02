@@ -1,15 +1,31 @@
 #!/bin/bash
 
-# Validate if the Pod 'config-pod' has the environment variables from the ConfigMap
-POD_APP_ENV=$(kubectl exec config-pod -n workloads -- env | grep APP_ENV | cut -d '=' -f 2 2>/dev/null)
-POD_LOG_LEVEL=$(kubectl exec config-pod -n workloads -- env | grep LOG_LEVEL | cut -d '=' -f 2 2>/dev/null)
+# Validate that the Pod gets APP_ENV and LOG_LEVEL from the app-config ConfigMap.
+# There are two correct ways:
+#   envFrom - import the whole ConfigMap
+#   env     - import one key at a time
 
-if [ "$POD_APP_ENV" = "production" ] && [ "$POD_LOG_LEVEL" = "info" ]; then
-    echo "Success: Pod 'config-pod' has the correct environment variables from ConfigMap"
-    exit 0
-else
-    echo "Error: Pod 'config-pod' does not have the correct environment variables."
-    echo "Expected: APP_ENV=production, LOG_LEVEL=info"
-    echo "Found: APP_ENV=$POD_APP_ENV, LOG_LEVEL=$POD_LOG_LEVEL"
+# Way 1: the ConfigMap is imported as a whole. A prefix would change the variable names.
+ENV_FROM=$(kubectl get pod config-pod -n workloads -o jsonpath='{.spec.containers[0].envFrom[*].configMapRef.name}' 2>/dev/null)
+PREFIX=$(kubectl get pod config-pod -n workloads -o jsonpath='{.spec.containers[0].envFrom[?(@.configMapRef.name=="app-config")].prefix}' 2>/dev/null)
+
+for NAME in APP_ENV LOG_LEVEL; do
+    # Way 2: this variable is set on its own
+    ENV_NAME=$(kubectl get pod config-pod -n workloads -o jsonpath="{.spec.containers[0].env[?(@.name==\"$NAME\")].name}" 2>/dev/null)
+    CONFIGMAP=$(kubectl get pod config-pod -n workloads -o jsonpath="{.spec.containers[0].env[?(@.name==\"$NAME\")].valueFrom.configMapKeyRef.name}" 2>/dev/null)
+    KEY=$(kubectl get pod config-pod -n workloads -o jsonpath="{.spec.containers[0].env[?(@.name==\"$NAME\")].valueFrom.configMapKeyRef.key}" 2>/dev/null)
+
+    if [[ "$CONFIGMAP" == "app-config" && "$KEY" == "$NAME" ]]; then
+        continue
+    fi
+
+    # If the variable is not set on its own, it must come from the imported ConfigMap
+    if [[ "$ENV_NAME" == "" && "$ENV_FROM" == "app-config" && "$PREFIX" == "" ]]; then
+        continue
+    fi
+
+    echo "$NAME does not come from the ConfigMap 'app-config'."
     exit 1
-fi 
+done
+
+exit 0

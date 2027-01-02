@@ -1,18 +1,12 @@
-# validate the container image is correct having image name nginx
-# Validate if the pods of deployment 'broken-app' are running in the 'troubleshooting' namespace
-#check deployment status is runing or not
-DEPLOYMENT_STATUS=$(kubectl get deployment broken-deployment -n troubleshooting -o jsonpath='{.status.conditions[?(@.type=="Available")].status}')
-if [ "$DEPLOYMENT_STATUS" != "True" ]; then
-    echo "Error: The deployment 'broken-deployment' is not running"
-    exit 1
-fi
+#!/bin/bash
 
-IMAGE=$(kubectl get deployment broken-deployment -n troubleshooting -o jsonpath='{.spec.template.spec.containers[0].image}' | cut -d':' -f1)
+# Validate that the Deployment uses the image nginx:1.19
+IMAGE=$(kubectl get deployment broken-deployment -n troubleshooting -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null)
 
-if [ "$IMAGE" == "nginx" ]; then
-    echo "Success: The container image is correct"
+if [[ "$IMAGE" == "nginx:1.19" ]]; then
     exit 0
 else
-    echo "Error: The container image is not correct"
+    echo "Deployment 'broken-deployment' does not use the correct image."
+    echo "Found image: $IMAGE (expected: nginx:1.19)"
     exit 1
-fi 
+fi
