@@ -1,7 +1,8 @@
 #!/bin/bash
-source "$(dirname "$0")/common.sh"
 
-reset_namespace clinic
+# Setup for question 15. Running it again resets the question.
+kubectl delete namespace clinic --ignore-not-found
+kubectl create namespace clinic
 
 kubectl run frontend -n clinic --image=nginx:1.26-alpine --labels=role=front
 kubectl run api -n clinic --image=nginx:1.26-alpine --labels=role=backend

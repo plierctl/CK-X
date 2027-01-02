@@ -1,14 +1,29 @@
 #!/bin/bash
-# Question 12, step 2: liveness probe sends HTTP GET / to port 80 every 15 seconds
-source "$(dirname "$0")/common.sh"
 
-target pod health-pod -n workloads
-probe=.spec.containers[0].livenessProbe
+# Validate that the liveness probe sends HTTP GET / to port 80 every 15 seconds
 
-check "image" "nginx" "$(image_field .spec.containers[0].image)"
-check "path" "/" "$(field $probe.httpGet.path)"
-check "scheme" "HTTP" "$(field $probe.httpGet.scheme)"
-check "port" "80" "$(probe_port_field $probe.httpGet.port)"
-check "periodSeconds" "15" "$(field $probe.periodSeconds)"
+# A probe can use the name of port 80 instead of the number
+PORT_80_NAME=$(kubectl get pod health-pod -n workloads -o jsonpath='{.spec.containers[0].ports[?(@.containerPort==80)].name}' 2>/dev/null)
 
-finish
+# Get the image and the probe settings
+IMAGE=$(kubectl get pod health-pod -n workloads -o jsonpath='{.spec.containers[0].image}' 2>/dev/null)
+PROBE_PATH=$(kubectl get pod health-pod -n workloads -o jsonpath='{.spec.containers[0].livenessProbe.httpGet.path}' 2>/dev/null)
+PROBE_SCHEME=$(kubectl get pod health-pod -n workloads -o jsonpath='{.spec.containers[0].livenessProbe.httpGet.scheme}' 2>/dev/null)
+PROBE_PORT=$(kubectl get pod health-pod -n workloads -o jsonpath='{.spec.containers[0].livenessProbe.httpGet.port}' 2>/dev/null)
+PROBE_PERIOD=$(kubectl get pod health-pod -n workloads -o jsonpath='{.spec.containers[0].livenessProbe.periodSeconds}' 2>/dev/null)
+
+if [[ ("$IMAGE" == "nginx" || "$IMAGE" == "nginx:latest") &&
+      "$PROBE_PATH" == "/" &&
+      "$PROBE_SCHEME" == "HTTP" &&
+      ("$PROBE_PORT" == "80" || "$PROBE_PORT" == "$PORT_80_NAME") &&
+      "$PROBE_PERIOD" == "15" ]]; then
+    exit 0
+else
+    echo "The liveness probe is not configured correctly."
+    echo "Found image: $IMAGE (expected: nginx)"
+    echo "Found path: $PROBE_PATH (expected: /)"
+    echo "Found scheme: $PROBE_SCHEME (expected: HTTP)"
+    echo "Found port: $PROBE_PORT (expected: 80)"
+    echo "Found periodSeconds: $PROBE_PERIOD (expected: 15)"
+    exit 1
+fi

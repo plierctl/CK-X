@@ -1,7 +1,8 @@
 #!/bin/bash
-source "$(dirname "$0")/common.sh"
 
-reset_namespace sandbox-team
+# Setup for question 11. Running it again resets the question.
+kubectl delete namespace sandbox-team --ignore-not-found
+kubectl create namespace sandbox-team
 
 kubectl apply -f - <<'EOF'
 apiVersion: v1

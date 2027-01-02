@@ -1,12 +1,18 @@
 #!/bin/bash
-# Question 14, step 2: /api goes to the api Service
-source "$(dirname "$0")/common.sh"
 
-target ingress travel-ingress -n travel
-path='.spec.rules[?(@.host=="travel.example.com")].http.paths[?(@.path=="/api")]'
+# Validate that /api goes to the api Service
+PATH_TYPE=$(kubectl get ingress travel-ingress -n travel -o jsonpath='{.spec.rules[?(@.host=="travel.example.com")].http.paths[?(@.path=="/api")].pathType}' 2>/dev/null)
+SERVICE=$(kubectl get ingress travel-ingress -n travel -o jsonpath='{.spec.rules[?(@.host=="travel.example.com")].http.paths[?(@.path=="/api")].backend.service.name}' 2>/dev/null)
+PORT=$(kubectl get ingress travel-ingress -n travel -o jsonpath='{.spec.rules[?(@.host=="travel.example.com")].http.paths[?(@.path=="/api")].backend.service.port.number}' 2>/dev/null)
 
-check "pathType" "Prefix" "$(field "$path.pathType")"
-check "Service" "api" "$(field "$path.backend.service.name")"
-check "port" "8080" "$(field "$path.backend.service.port.number")"
-
-finish
+if [[ "$PATH_TYPE" == "Prefix" &&
+      "$SERVICE" == "api" &&
+      "$PORT" == "8080" ]]; then
+    exit 0
+else
+    echo "The path /api is not routed correctly."
+    echo "Found pathType: $PATH_TYPE (expected: Prefix)"
+    echo "Found Service: $SERVICE (expected: api)"
+    echo "Found port: $PORT (expected: 8080)"
+    exit 1
+fi

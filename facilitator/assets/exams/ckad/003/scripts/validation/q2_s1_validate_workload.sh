@@ -1,9 +1,12 @@
 #!/bin/bash
-# Question 2, step 1: the right kind of workload runs the agent
-source "$(dirname "$0")/common.sh"
 
-target daemonset node-agent -n fleet
+# Validate that a DaemonSet runs the agent
+IMAGE=$(kubectl get daemonset node-agent -n fleet -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null)
 
-check "image" "busybox:1.36" "$(image_field .spec.template.spec.containers[0].image)"
-
-finish
+if [[ "$IMAGE" == "busybox:1.36" ]]; then
+    exit 0
+else
+    echo "DaemonSet 'node-agent' is missing or not correct."
+    echo "Found image: $IMAGE (expected: busybox:1.36)"
+    exit 1
+fi

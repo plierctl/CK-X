@@ -1,14 +1,16 @@
 #!/bin/bash
-# Question 3, step 3: the new Pod is running and log-tail prints the orders
-source "$(dirname "$0")/common.sh"
 
-target deployment orders -n bakery
+# Validate that the new Pod is available and that log-tail prints the orders
+UPDATED=$(kubectl get deployment orders -n bakery -o jsonpath='{.status.updatedReplicas}' 2>/dev/null)
+AVAILABLE=$(kubectl get deployment orders -n bakery -o jsonpath='{.status.availableReplicas}' 2>/dev/null)
+LOGS=$(kubectl logs deployment/orders -n bakery -c log-tail --tail=20 2>/dev/null)
 
-check_rollout 1
-
-if ! kubectl logs deployment/orders -n bakery -c log-tail --tail=20 | grep -q "order received"; then
-  echo "❌ log-tail does not print any orders"
-  failed=1
+if [[ "$UPDATED" == "1" && "$AVAILABLE" == "1" && "$LOGS" == *"order received"* ]]; then
+    exit 0
+else
+    echo "Container 'log-tail' does not print the orders."
+    echo "Found updated Pods: $UPDATED (expected: 1)"
+    echo "Found available Pods: $AVAILABLE (expected: 1)"
+    echo "Found logs: $LOGS (should include 'order received')"
+    exit 1
 fi
-
-finish

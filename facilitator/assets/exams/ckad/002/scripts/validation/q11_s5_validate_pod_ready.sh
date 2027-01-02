@@ -1,10 +1,15 @@
 #!/bin/bash
-# Question 11, step 5: the Pod is Running and Ready
-source "$(dirname "$0")/common.sh"
 
-target pod secure-app -n security
+# Validate that the Pod is running and ready
+PHASE=$(kubectl get pod secure-app -n security -o jsonpath='{.status.phase}' 2>/dev/null)
+READY=$(kubectl get pod secure-app -n security -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)
 
-check "phase" "Running" "$(field .status.phase)"
-check "Ready condition" "True" "$(field '.status.conditions[?(@.type=="Ready")].status')"
-
-finish
+if [[ "$PHASE" == "Running" &&
+      "$READY" == "True" ]]; then
+    exit 0
+else
+    echo "Pod 'secure-app' is not ready."
+    echo "Found phase: $PHASE (expected: Running)"
+    echo "Found Ready condition: $READY (expected: True)"
+    exit 1
+fi

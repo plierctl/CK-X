@@ -1,29 +1,31 @@
 #!/bin/bash
-# Question 4, step 4: the Pod gets DB_HOST, DB_PORT and DB_NAME from the app-config ConfigMap.
-# Two styles are valid, and they can be mixed:
-#   envFrom: import the whole ConfigMap
-#   env:     import one key at a time with configMapKeyRef (this wins if both set the same name)
-source "$(dirname "$0")/common.sh"
 
-target pod app-pod -n configuration
-container=.spec.containers[0]
+# Validate that the Pod gets DB_HOST, DB_PORT and DB_NAME from the app-config ConfigMap.
+# There are two correct ways:
+#   envFrom - import the whole ConfigMap
+#   env     - import one key at a time
 
-# If several ConfigMaps set the same name, the last one wins, so app-config must be last.
-envfrom_configmaps=$(field "$container.envFrom[*].configMapRef.name")
-last_configmap=${envfrom_configmaps##* }
-# A prefix would rename the variables, for example to APP_DB_HOST.
-prefix=$(field "$container.envFrom[?(@.configMapRef.name==\"app-config\")].prefix")
+# Way 1: the ConfigMap is imported as a whole. A prefix would change the variable names.
+ENV_FROM=$(kubectl get pod app-pod -n configuration -o jsonpath='{.spec.containers[0].envFrom[*].configMapRef.name}' 2>/dev/null)
+PREFIX=$(kubectl get pod app-pod -n configuration -o jsonpath='{.spec.containers[0].envFrom[?(@.configMapRef.name=="app-config")].prefix}' 2>/dev/null)
 
-for name in DB_HOST DB_PORT DB_NAME; do
-  env="$container.env[?(@.name==\"$name\")]"
+for NAME in DB_HOST DB_PORT DB_NAME; do
+    # Way 2: this variable is set on its own
+    ENV_NAME=$(kubectl get pod app-pod -n configuration -o jsonpath="{.spec.containers[0].env[?(@.name==\"$NAME\")].name}" 2>/dev/null)
+    CONFIGMAP=$(kubectl get pod app-pod -n configuration -o jsonpath="{.spec.containers[0].env[?(@.name==\"$NAME\")].valueFrom.configMapKeyRef.name}" 2>/dev/null)
+    KEY=$(kubectl get pod app-pod -n configuration -o jsonpath="{.spec.containers[0].env[?(@.name==\"$NAME\")].valueFrom.configMapKeyRef.key}" 2>/dev/null)
 
-  if [ -n "$(field "$env.name")" ]; then
-    check "$name ConfigMap" "app-config" "$(field "$env.valueFrom.configMapKeyRef.name")"
-    check "$name key" "$name" "$(field "$env.valueFrom.configMapKeyRef.key")"
-  else
-    check "$name ConfigMap (envFrom)" "app-config" "$last_configmap"
-    check "$name prefix (envFrom)" "" "$prefix"
-  fi
+    if [[ "$CONFIGMAP" == "app-config" && "$KEY" == "$NAME" ]]; then
+        continue
+    fi
+
+    # If the variable is not set on its own, it must come from the imported ConfigMap
+    if [[ "$ENV_NAME" == "" && "$ENV_FROM" == "app-config" && "$PREFIX" == "" ]]; then
+        continue
+    fi
+
+    echo "$NAME does not come from the ConfigMap 'app-config'."
+    exit 1
 done
 
-finish
+exit 0

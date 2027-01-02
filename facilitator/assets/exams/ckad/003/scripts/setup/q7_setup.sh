@@ -1,8 +1,10 @@
 #!/bin/bash
-source "$(dirname "$0")/common.sh"
 
-reset_namespace archive
-reset_folder /tmp/exam/q7
+# Setup for question 7. Running it again resets the question.
+kubectl delete namespace archive --ignore-not-found
+kubectl create namespace archive
+rm -rf /tmp/exam/q7
+mkdir -p /tmp/exam/q7
 
 cat > /tmp/exam/q7/legacy.yaml <<'EOF'
 apiVersion: batch/v1beta1

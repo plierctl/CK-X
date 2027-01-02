@@ -1,12 +1,16 @@
 #!/bin/bash
-# Question 3, step 1: log-tail starts before the app and keeps running
-source "$(dirname "$0")/common.sh"
 
-target deployment orders -n bakery
-
+# Validate that log-tail starts before the app and keeps running.
 # A sidecar is an init container that is allowed to keep running.
-sidecar='.spec.template.spec.initContainers[?(@.name=="log-tail")]'
-check "image" "busybox:1.36" "$(image_field "$sidecar.image")"
-check "restartPolicy" "Always" "$(field "$sidecar.restartPolicy")"
+IMAGE=$(kubectl get deployment orders -n bakery -o jsonpath='{.spec.template.spec.initContainers[?(@.name=="log-tail")].image}' 2>/dev/null)
+RESTART_POLICY=$(kubectl get deployment orders -n bakery -o jsonpath='{.spec.template.spec.initContainers[?(@.name=="log-tail")].restartPolicy}' 2>/dev/null)
 
-finish
+if [[ "$IMAGE" == "busybox:1.36" &&
+      "$RESTART_POLICY" == "Always" ]]; then
+    exit 0
+else
+    echo "Container 'log-tail' is not configured as a sidecar."
+    echo "Found image: $IMAGE (expected: busybox:1.36)"
+    echo "Found restartPolicy: $RESTART_POLICY (expected: Always)"
+    exit 1
+fi

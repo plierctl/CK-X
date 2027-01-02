@@ -1,8 +1,10 @@
 #!/bin/bash
-source "$(dirname "$0")/common.sh"
 
-reset_namespace catalog-prod
-reset_folder /tmp/exam/q6
+# Setup for question 6. Running it again resets the question.
+kubectl delete namespace catalog-prod --ignore-not-found
+kubectl create namespace catalog-prod
+rm -rf /tmp/exam/q6
+mkdir -p /tmp/exam/q6
 mkdir -p /tmp/exam/q6/base
 
 cat > /tmp/exam/q6/base/deployment.yaml <<'EOF'

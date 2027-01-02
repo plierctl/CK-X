@@ -1,9 +1,12 @@
 #!/bin/bash
-# Question 15, step 2: the NetworkPolicies recognise the api Pod
-source "$(dirname "$0")/common.sh"
 
-target pod api -n clinic
+# Validate that the NetworkPolicies recognise the api Pod
+ROLE=$(kubectl get pod api -n clinic -o jsonpath='{.metadata.labels.role}' 2>/dev/null)
 
-check "label role" "api" "$(field .metadata.labels.role)"
-
-finish
+if [[ "$ROLE" == "api" ]]; then
+    exit 0
+else
+    echo "Pod 'api' does not have the correct label."
+    echo "Found label role: $ROLE (expected: api)"
+    exit 1
+fi

@@ -1,9 +1,11 @@
 #!/bin/bash
-# Question 13, step 1: the Secret holds the token
-source "$(dirname "$0")/common.sh"
 
-target secret api-token -n reports
+# Validate that the Secret holds the token
+TOKEN=$(kubectl get secret api-token -n reports -o jsonpath='{.data.token}' 2>/dev/null | base64 --decode)
 
-check "token" "rpt-7f3a91c2" "$(field .data.token | base64 --decode)"
-
-finish
+if [[ "$TOKEN" == "rpt-7f3a91c2" ]]; then
+    exit 0
+else
+    echo "Secret 'api-token' does not contain the correct token. Found: $TOKEN"
+    exit 1
+fi

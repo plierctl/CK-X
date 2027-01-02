@@ -1,10 +1,12 @@
 #!/bin/bash
-# Question 3, step 2: log-tail shares the app's log folder
-source "$(dirname "$0")/common.sh"
 
-target deployment orders -n bakery
+# Validate that log-tail uses the same volume as the app
+VOLUME=$(kubectl get deployment orders -n bakery -o jsonpath='{.spec.template.spec.initContainers[?(@.name=="log-tail")].volumeMounts[?(@.mountPath=="/var/log/app")].name}' 2>/dev/null)
 
-mount='.spec.template.spec.initContainers[?(@.name=="log-tail")].volumeMounts[?(@.mountPath=="/var/log/app")]'
-check "volume at /var/log/app" "logs" "$(field "$mount.name")"
-
-finish
+if [[ "$VOLUME" == "logs" ]]; then
+    exit 0
+else
+    echo "Container 'log-tail' does not mount the log folder of the app."
+    echo "Found volume at /var/log/app: $VOLUME (expected: logs)"
+    exit 1
+fi

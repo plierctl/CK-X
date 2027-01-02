@@ -1,7 +1,8 @@
 #!/bin/bash
-source "$(dirname "$0")/common.sh"
 
-reset_namespace library
+# Setup for question 16. Running it again resets the question.
+kubectl delete namespace library --ignore-not-found
+kubectl create namespace library
 
 kubectl apply -f - <<'EOF'
 apiVersion: apps/v1

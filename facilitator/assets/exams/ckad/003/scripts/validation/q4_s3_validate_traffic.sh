@@ -1,12 +1,19 @@
 #!/bin/bash
-# Question 4, step 3: the Service sends traffic to both versions
-source "$(dirname "$0")/common.sh"
 
-# List the Pods that receive traffic from the Service. kubectl prints an error if there are none yet.
-target endpointslices -n market -l kubernetes.io/service-name=storefront
-pods=$(field '.items[*].endpoints[?(@.conditions.ready==true)].targetRef.name' 2> /dev/null | tr ' ' '\n')
+# Validate that the Service sends traffic to both versions
 
-check "stable Pods behind the Service" "4" "$(grep -c '^storefront-stable-' <<< "$pods")"
-check "canary Pods behind the Service" "1" "$(grep -c '^storefront-canary-' <<< "$pods")"
+# List the Pods that receive traffic from the Service
+PODS=$(kubectl get endpointslices -n market -l kubernetes.io/service-name=storefront -o jsonpath='{.items[*].endpoints[?(@.conditions.ready==true)].targetRef.name}' 2>/dev/null)
 
-finish
+# Count the Pods of each version
+STABLE=$(echo "$PODS" | grep -o "storefront-stable" | wc -l)
+CANARY=$(echo "$PODS" | grep -o "storefront-canary" | wc -l)
+
+if [[ "$STABLE" -eq 4 && "$CANARY" -eq 1 ]]; then
+    exit 0
+else
+    echo "The Service 'storefront' does not send traffic to the correct Pods."
+    echo "Found stable Pods: $STABLE (expected: 4)"
+    echo "Found canary Pods: $CANARY (expected: 1)"
+    exit 1
+fi

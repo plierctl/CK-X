@@ -1,7 +1,8 @@
 #!/bin/bash
-source "$(dirname "$0")/common.sh"
 
-reset_namespace market
+# Setup for question 4. Running it again resets the question.
+kubectl delete namespace market --ignore-not-found
+kubectl create namespace market
 
 kubectl apply -f - <<'EOF'
 apiVersion: apps/v1

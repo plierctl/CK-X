@@ -1,23 +1,27 @@
 #!/bin/bash
-# Question 2, step 4: both containers mount log-volume at /var/shared-logs
-source "$(dirname "$0")/common.sh"
 
-target pod multi-container-pod -n multi-container
+# Validate that both containers mount log-volume at /var/shared-logs
 
-check "volume" "log-volume" "$(field '.spec.volumes[?(@.name=="log-volume")].name')"
+# Get the name of the volume that each container mounts there
+MAIN_VOLUME=$(kubectl get pod multi-container-pod -n multi-container -o jsonpath='{.spec.containers[?(@.name=="main-container")].volumeMounts[?(@.mountPath=="/var/shared-logs")].name}' 2>/dev/null)
+SIDECAR_VOLUME=$(kubectl get pod multi-container-pod -n multi-container -o jsonpath='{.spec.containers[?(@.name=="sidecar-container")].volumeMounts[?(@.mountPath=="/var/shared-logs")].name}' 2>/dev/null)
 
-for container in main-container sidecar-container; do
-  mount=".spec.containers[?(@.name==\"$container\")].volumeMounts[?(@.mountPath==\"/var/shared-logs\")]"
+# The sidecar writes the log, so its mount must not be read-only
+SIDECAR_READONLY=$(kubectl get pod multi-container-pod -n multi-container -o jsonpath='{.spec.containers[?(@.name=="sidecar-container")].volumeMounts[?(@.mountPath=="/var/shared-logs")].readOnly}' 2>/dev/null)
 
-  check "$container: volume at /var/shared-logs" "log-volume" "$(field "$mount.name")"
-  # With a subPath the containers could see different folders, so the volume would not be shared.
-  check "$container: subPath" "" "$(field "$mount.subPath")$(field "$mount.subPathExpr")"
-done
+# With a subPath, the containers could see different folders of the volume
+SUBPATHS=$(kubectl get pod multi-container-pod -n multi-container -o jsonpath='{.spec.containers[*].volumeMounts[?(@.mountPath=="/var/shared-logs")].subPath}' 2>/dev/null)
 
-# The loop leaves $mount on the sidecar. It writes the log, so its mount must not be read-only.
-if [ "$(field "$mount.readOnly")" = "true" ]; then
-  echo "❌ sidecar-container: the mount is read-only"
-  failed=1
+if [[ "$MAIN_VOLUME" == "log-volume" &&
+      "$SIDECAR_VOLUME" == "log-volume" &&
+      "$SIDECAR_READONLY" != "true" &&
+      "$SUBPATHS" == "" ]]; then
+    exit 0
+else
+    echo "The shared volume is not configured correctly."
+    echo "Found volume in main-container: $MAIN_VOLUME (expected: log-volume)"
+    echo "Found volume in sidecar-container: $SIDECAR_VOLUME (expected: log-volume)"
+    echo "Found readOnly in sidecar-container: $SIDECAR_READONLY (expected: not true)"
+    echo "Found subPath: $SUBPATHS (expected: none)"
+    exit 1
 fi
-
-finish

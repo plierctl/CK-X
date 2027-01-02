@@ -55,24 +55,28 @@ answer work in a live cluster. Live Kubernetes acceptance testing is still neede
 
 ## Writing readable graders
 
-Graders in the CKAD exams can use the helpers in
-`scripts/validation/common.sh`. Each check is one line: what, expected, actual.
+Every grader is a standalone bash script that can be read from top to bottom.
+It gets each value with `kubectl`, compares them in one `if`, and prints what it found:
 
 ```sh
 #!/bin/bash
-# Question 5, step 2: the Pod uses the nginx image
-source "$(dirname "$0")/common.sh"
 
-target pod probes-pod -n observability
-check "image" "nginx" "$(image_field .spec.containers[0].image)"
-finish
+# Validate that the Pod uses the nginx image
+IMAGE=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].image}' 2>/dev/null)
+
+if [[ "$IMAGE" == "nginx" || "$IMAGE" == "nginx:latest" ]]; then
+    exit 0
+else
+    echo "Pod 'probes-pod' does not use the correct image."
+    echo "Found image: $IMAGE (expected: nginx)"
+    exit 1
+fi
 ```
 
-- Prefer one `check` per requirement over one long expression.
-- jq is fine when jsonpath cannot do the job. Avoid long chains: split the logic into
-  short, named, commented functions, as in `ckad/002/scripts/validation/q10_networkpolicy.jq`.
-- Keep `common.sh` identical in all CKAD exams. Each exam is packaged separately, and a test
-  checks that the copies match.
+- Do not share helper files between graders. A little repetition is easier to read.
+- Write out the resource name and namespace, so that a command can be copied and run by hand.
+- Use jq only when jsonpath cannot do the job. Save the result of each short step in a variable
+  instead of writing one long chain, as in `ckad/002/scripts/validation/q10_s4_validate_networkpolicy_ingress.sh`.
 
 ## Live tests
 

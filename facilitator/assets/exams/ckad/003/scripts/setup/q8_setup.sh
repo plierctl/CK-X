@@ -1,8 +1,10 @@
 #!/bin/bash
-source "$(dirname "$0")/common.sh"
 
-reset_namespace alerts
-reset_folder /tmp/exam/q8
+# Setup for question 8. Running it again resets the question.
+kubectl delete namespace alerts --ignore-not-found
+kubectl create namespace alerts
+rm -rf /tmp/exam/q8
+mkdir -p /tmp/exam/q8
 
 kubectl apply -f - <<'EOF'
 apiVersion: v1

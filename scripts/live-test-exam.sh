@@ -77,7 +77,8 @@ if [ -f "$wrong_answers" ]; then
     if grade "$grader"; then
       problem "$grader accepts wrong answer $number"
     else
-      echo "  ✅ $grader: $(grep -m 1 '❌' "$output")"
+      echo "  ✅ $grader"
+      sed 's/^/       /' "$output"
     fi
     setup "$question"
   done < <(sed -n 's/^## Question \([0-9]*\): \(.*\.sh\)$/\1 \2/p' "$wrong_answers")

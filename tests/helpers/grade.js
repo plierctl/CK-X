@@ -24,7 +24,7 @@ if [[ ! -f "$file" ]]; then echo "Error from server (NotFound)" >&2; exit 1; fi
 for arg in "$@"; do
   if [[ "$arg" == jsonpath=* ]]; then
     # Translate the jsonpath to jq, then print the matches separated by spaces like kubectl does.
-    query=$(sed -E 's/^jsonpath=\\{(.*)\\}$/\\1/; s/\\[\\?\\(@(\\.[A-Za-z.]+)==("[^"]*")\\)\\]/[]? | select(\\1 == \\2) | /g; s/\\| +\\./| ./g; s/\\[\\*\\]/[]?/g; s/\\| *$//' <<< "$arg")
+    query=$(sed -E 's/^jsonpath=\\{(.*)\\}$/\\1/; s/\\[\\?\\(@(\\.[A-Za-z.]+)==("[^"]*"|[0-9]+)\\)\\]/[]? | select(\\1 == \\2) | /g; s/\\| +\\./| ./g; s/\\[\\*\\]/[]?/g; s/\\| *$//' <<< "$arg")
     jq -j "[$query | select(. != null) | tostring] | join(\\" \\")" "$file"
     exit
   fi

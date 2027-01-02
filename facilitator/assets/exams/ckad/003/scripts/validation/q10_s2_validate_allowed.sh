@@ -1,14 +1,21 @@
 #!/bin/bash
-# Question 10, step 2: the ServiceAccount can do what the application needs
-source "$(dirname "$0")/common.sh"
 
-# Ask the API server what the ServiceAccount may do. Prints yes or no.
-can() {
-  kubectl auth can-i "$@" --as=system:serviceaccount:audit:inventory-sa 2> /dev/null
-}
+# Validate that the ServiceAccount can do what the application needs
+ACCOUNT="system:serviceaccount:audit:inventory-sa"
 
-check "get pods" "yes" "$(can get pods -n audit)"
-check "list pods" "yes" "$(can list pods -n audit)"
-check "get configmaps" "yes" "$(can get configmaps -n audit)"
+# Ask the cluster what the ServiceAccount is allowed to do. The answer is yes or no.
+GET_PODS=$(kubectl auth can-i get pods -n audit --as=$ACCOUNT 2>/dev/null)
+LIST_PODS=$(kubectl auth can-i list pods -n audit --as=$ACCOUNT 2>/dev/null)
+GET_CONFIGMAPS=$(kubectl auth can-i get configmaps -n audit --as=$ACCOUNT 2>/dev/null)
 
-finish
+if [[ "$GET_PODS" == "yes" &&
+      "$LIST_PODS" == "yes" &&
+      "$GET_CONFIGMAPS" == "yes" ]]; then
+    exit 0
+else
+    echo "The ServiceAccount does not have the permissions it needs."
+    echo "Can get pods -n audit: $GET_PODS (expected: yes)"
+    echo "Can list pods -n audit: $LIST_PODS (expected: yes)"
+    echo "Can get configmaps -n audit: $GET_CONFIGMAPS (expected: yes)"
+    exit 1
+fi

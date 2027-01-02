@@ -1,9 +1,12 @@
 #!/bin/bash
-# Question 5, step 2: the Pod uses the nginx image
-source "$(dirname "$0")/common.sh"
 
-target pod probes-pod -n observability
+# Validate that the Pod uses the nginx image
+IMAGE=$(kubectl get pod probes-pod -n observability -o jsonpath='{.spec.containers[0].image}' 2>/dev/null)
 
-check "image" "nginx" "$(image_field .spec.containers[0].image)"
-
-finish
+if [[ "$IMAGE" == "nginx" || "$IMAGE" == "nginx:latest" ]]; then
+    exit 0
+else
+    echo "Pod 'probes-pod' does not use the correct image."
+    echo "Found image: $IMAGE (expected: nginx)"
+    exit 1
+fi

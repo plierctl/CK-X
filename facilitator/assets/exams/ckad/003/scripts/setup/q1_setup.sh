@@ -1,7 +1,8 @@
 #!/bin/bash
-source "$(dirname "$0")/common.sh"
 
-reset_folder /tmp/exam/q1
+# Setup for question 1. Running it again resets the question.
+rm -rf /tmp/exam/q1
+mkdir -p /tmp/exam/q1
 docker image rm -f orchard-web:2.0 > /dev/null 2>&1
 
 cat > /tmp/exam/q1/greet.sh <<'EOF'

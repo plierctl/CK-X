@@ -1,17 +1,14 @@
 #!/bin/bash
-# Question 12, step 2: the container has no extra privileges
-source "$(dirname "$0")/common.sh"
 
-target deployment gateway -n edge
-container=.spec.template.spec.containers[0].securityContext
+# Validate that the container has no extra privileges
+ESCALATION=$(kubectl get deployment gateway -n edge -o jsonpath='{.spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation}' 2>/dev/null)
+DROPPED=$(kubectl get deployment gateway -n edge -o jsonpath='{.spec.template.spec.containers[0].securityContext.capabilities.drop[*]}' 2>/dev/null)
 
-check "allowPrivilegeEscalation" "false" "$(field $container.allowPrivilegeEscalation)"
-
-# ALL must be in the list. Naming other capabilities as well is harmless.
-dropped=$(field "$container.capabilities.drop[*]")
-if [[ " $dropped " != *" ALL "* ]]; then
-  echo "❌ dropped capabilities: expected 'ALL', found '$dropped'"
-  failed=1
+if [[ "$ESCALATION" == "false" && "$DROPPED" == *"ALL"* ]]; then
+    exit 0
+else
+    echo "The container still has extra privileges."
+    echo "Found allowPrivilegeEscalation: $ESCALATION (expected: false)"
+    echo "Found dropped capabilities: $DROPPED (expected: ALL)"
+    exit 1
 fi
-
-finish

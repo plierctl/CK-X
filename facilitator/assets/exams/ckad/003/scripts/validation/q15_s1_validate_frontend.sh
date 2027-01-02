@@ -1,9 +1,12 @@
 #!/bin/bash
-# Question 15, step 1: the NetworkPolicies recognise the frontend Pod
-source "$(dirname "$0")/common.sh"
 
-target pod frontend -n clinic
+# Validate that the NetworkPolicies recognise the frontend Pod
+ROLE=$(kubectl get pod frontend -n clinic -o jsonpath='{.metadata.labels.role}' 2>/dev/null)
 
-check "label role" "frontend" "$(field .metadata.labels.role)"
-
-finish
+if [[ "$ROLE" == "frontend" ]]; then
+    exit 0
+else
+    echo "Pod 'frontend' does not have the correct label."
+    echo "Found label role: $ROLE (expected: frontend)"
+    exit 1
+fi

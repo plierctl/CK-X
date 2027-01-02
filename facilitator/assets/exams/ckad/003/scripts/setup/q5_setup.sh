@@ -1,7 +1,8 @@
 #!/bin/bash
-source "$(dirname "$0")/common.sh"
 
-reset_namespace finance
+# Setup for question 5. Running it again resets the question.
+kubectl delete namespace finance --ignore-not-found
+kubectl create namespace finance
 
 kubectl create deployment ledger -n finance --image=nginx:1.26-alpine --replicas=3
 kubectl create deployment invoice -n finance --image=nginx:1.25-alpine --replicas=2

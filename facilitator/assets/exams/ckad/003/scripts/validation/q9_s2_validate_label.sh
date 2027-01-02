@@ -1,9 +1,12 @@
 #!/bin/bash
-# Question 9, step 2: only the failing worker is in quarantine
-source "$(dirname "$0")/common.sh"
 
-target pods -n imports -l quarantine=true
+# Validate that only the failing worker is in quarantine
+PODS=$(kubectl get pods -n imports -l quarantine=true -o jsonpath='{.items[*].metadata.name}' 2>/dev/null)
 
-check "Pods in quarantine" "worker-c" "$(field '.items[*].metadata.name')"
-
-finish
+if [[ "$PODS" == "worker-c" ]]; then
+    exit 0
+else
+    echo "The wrong Pods have the label quarantine=true."
+    echo "Found Pods: $PODS (expected: worker-c)"
+    exit 1
+fi

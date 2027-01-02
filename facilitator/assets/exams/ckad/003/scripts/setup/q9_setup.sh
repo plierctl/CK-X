@@ -1,8 +1,10 @@
 #!/bin/bash
-source "$(dirname "$0")/common.sh"
 
-reset_namespace imports
-reset_folder /tmp/exam/q9
+# Setup for question 9. Running it again resets the question.
+kubectl delete namespace imports --ignore-not-found
+kubectl create namespace imports
+rm -rf /tmp/exam/q9
+mkdir -p /tmp/exam/q9
 
 kubectl apply -f - <<'EOF'
 apiVersion: v1

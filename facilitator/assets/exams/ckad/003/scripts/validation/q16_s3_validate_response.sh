@@ -1,11 +1,11 @@
 #!/bin/bash
-# Question 16, step 3: the Service answers requests
-source "$(dirname "$0")/common.sh"
 
-# Send a request to the Service through the API server.
-if ! kubectl get --raw /api/v1/namespaces/library/services/search:80/proxy/ | grep -q "Welcome to nginx"; then
-  echo "❌ the Service does not answer"
-  failed=1
+# Validate that the Service answers requests. The request goes through the API server.
+RESPONSE=$(kubectl get --raw /api/v1/namespaces/library/services/search:80/proxy/ 2>/dev/null)
+
+if [[ "$RESPONSE" == *"Welcome to nginx"* ]]; then
+    exit 0
+else
+    echo "The Service 'search' does not answer."
+    exit 1
 fi
-
-finish

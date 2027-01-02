@@ -1,7 +1,8 @@
 #!/bin/bash
-source "$(dirname "$0")/common.sh"
 
-reset_namespace bakery
+# Setup for question 3. Running it again resets the question.
+kubectl delete namespace bakery --ignore-not-found
+kubectl create namespace bakery
 
 kubectl apply -f - <<'EOF'
 apiVersion: apps/v1

@@ -1,10 +1,15 @@
 #!/bin/bash
-# Question 13, step 3: the Pod is ready
-source "$(dirname "$0")/common.sh"
 
-target pod reporter -n reports
+# Validate that the Pod is ready
+IMAGE=$(kubectl get pod reporter -n reports -o jsonpath='{.spec.containers[0].image}' 2>/dev/null)
+READY=$(kubectl get pod reporter -n reports -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)
 
-check "image" "busybox:1.36" "$(image_field .spec.containers[0].image)"
-check "Ready condition" "True" "$(field '.status.conditions[?(@.type=="Ready")].status')"
-
-finish
+if [[ "$IMAGE" == "busybox:1.36" &&
+      "$READY" == "True" ]]; then
+    exit 0
+else
+    echo "Pod 'reporter' is not ready."
+    echo "Found image: $IMAGE (expected: busybox:1.36)"
+    echo "Found Ready condition: $READY (expected: True)"
+    exit 1
+fi

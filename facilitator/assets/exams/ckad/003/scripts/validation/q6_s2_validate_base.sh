@@ -1,14 +1,19 @@
 #!/bin/bash
-# Question 6, step 2: the overlay builds on the base, and the base was not changed
-source "$(dirname "$0")/common.sh"
 
-if ! grep -rqF '../../base' /tmp/exam/q6/overlays/prod; then
-  echo "❌ the overlay does not use ../../base"
-  failed=1
+# Validate that the overlay builds on the base, and that the base was not changed
+if ! grep -rq "../../base" /tmp/exam/q6/overlays/prod 2>/dev/null; then
+    echo "The overlay does not use ../../base."
+    exit 1
 fi
 
-base=$(kubectl kustomize /tmp/exam/q6/base)
-check "base replicas" "1" "$(sed -n 's/^ *replicas: //p' <<< "$base")"
-check "base image" "nginx:1.26-alpine" "$(sed -n 's/^.* image: //p' <<< "$base")"
+BASE=$(kubectl kustomize /tmp/exam/q6/base 2>/dev/null)
 
-finish
+if [[ "$BASE" == *"replicas: 1"* && "$BASE" == *"image: nginx:1.26-alpine"* ]]; then
+    exit 0
+else
+    echo "The base was changed."
+    echo "Expected replicas: 1, image: nginx:1.26-alpine"
+    echo "Found base:"
+    echo "$BASE"
+    exit 1
+fi
