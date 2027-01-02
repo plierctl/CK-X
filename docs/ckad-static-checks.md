@@ -80,3 +80,16 @@ fi
 - To check a list of rules, compare the whole value with the expected one,
   as in `ckad/002/scripts/validation/q10_s4_validate_networkpolicy_ingress.sh`.
 - Check what the question asks for, and fail if it is not there. Do not print a warning and pass.
+
+## Live tests
+
+`scripts/live-test-exam.sh ckad/003` runs an exam on a real cluster. Use a throwaway one,
+because the script deletes and recreates the exam's namespaces. It checks that:
+
+1. An exam without answers earns no points.
+2. Plausible mistakes, listed in `tests/live/ckad-003-wrong-answers.md`, fail.
+3. The model answers in `answers.md` pass every grader.
+
+To support this, a new exam needs setup scripts that can be run again, and `answers.md` needs
+one `## Question N` heading per question, with the solution in `bash` blocks. Mark commands that
+should not run automatically as `text`.

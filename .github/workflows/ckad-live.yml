@@ -1,0 +1,32 @@
+# Runs an exam on a real cluster, set up with the same k3d release as CK-X.
+name: CKAD live test
+on:
+  pull_request:
+    paths:
+      - 'facilitator/assets/exams/ckad/003/**'
+      - 'scripts/live-test-exam.sh'
+      - 'tests/live/**'
+      - '.github/workflows/ckad-live.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the cluster
+        run: |
+          curl -fsSL -o k3d https://github.com/k3d-io/k3d/releases/download/v5.8.3/k3d-linux-amd64
+          sudo install k3d /usr/local/bin/k3d
+          k3d cluster create ckx --servers 1 --agents 1 --wait --timeout 180s
+          kubectl wait --for=condition=Ready nodes --all --timeout=120s
+          kubectl version
+      - name: Test CKAD 003
+        run: scripts/live-test-exam.sh ckad/003
+      - name: Show the cluster if something failed
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide
+          kubectl get events -A --sort-by=.lastTimestamp | tail -40
