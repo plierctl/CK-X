@@ -1,28 +1,22 @@
 #!/bin/bash
 
-# Validate that the secure-db Pod (app=db) only allows ingress from role=frontend on TCP port 5432.
-# NetworkPolicies add up, so look at the ingress rules of every policy that applies to the Pod.
-RULES=$(kubectl get networkpolicy -n networking -o json 2>/dev/null |
-    jq '.items[].spec
-        | select(.podSelector == {} or .podSelector.matchLabels == {"app": "db"})
-        | select(.policyTypes | index("Ingress"))
-        | .ingress[]?')
+# Validate that the only allowed ingress is from role=frontend on TCP port 5432.
+# NetworkPolicies add up, so this reads the ingress rules of all policies in the namespace.
+# Comparing the whole list of rules makes sure that nothing else is allowed.
+EXPECTED='[{"from":[{"podSelector":{"matchLabels":{"role":"frontend"}}}],"ports":[{"port":5432,"protocol":"TCP"}]}]'
+INGRESS=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[*].spec.ingress}' 2>/dev/null)
 
-# List every allowed source and port. Identical ones are shown once.
-PEERS=$(echo "$RULES" | jq -c '.from[]?' | sort -u)
-PORTS=$(echo "$RULES" | jq -cS '.ports[]?' | sort -u)
+# One of the policies must apply to the secure-db Pod (app=db), and the policies must restrict ingress
+POLICIES=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[?(@.spec.podSelector.matchLabels.app=="db")].metadata.name}' 2>/dev/null)
+TYPES=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[*].spec.policyTypes[*]}' 2>/dev/null)
 
-# A rule without "from" allows everyone, and a rule without "ports" allows every port
-OPEN_RULES=$(echo "$RULES" | jq -c 'select(.from == null or .ports == null)')
-
-if [[ "$PEERS" == '{"podSelector":{"matchLabels":{"role":"frontend"}}}' &&
-      "$PORTS" == '{"port":5432,"protocol":"TCP"}' &&
-      "$OPEN_RULES" == "" ]]; then
+if [[ "$INGRESS" == "$EXPECTED" && "$POLICIES" != "" && "$TYPES" == *"Ingress"* ]]; then
     exit 0
 else
     echo "The ingress rules for the secure-db Pod are not correct."
-    echo "Found allowed Pods: $PEERS (expected: only role=frontend)"
-    echo "Found allowed ports: $PORTS (expected: only TCP 5432)"
-    echo "Found rules that allow too much: $OPEN_RULES (expected: none)"
+    echo "Found:    $INGRESS"
+    echo "Expected: $EXPECTED"
+    echo "Found policies for app=db: $POLICIES (expected: at least one)"
+    echo "Found policy types: $TYPES (should include Ingress)"
     exit 1
 fi

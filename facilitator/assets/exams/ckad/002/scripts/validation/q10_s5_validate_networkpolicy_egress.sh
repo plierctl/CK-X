@@ -1,28 +1,22 @@
 #!/bin/bash
 
-# Validate that the secure-db Pod (app=db) only allows egress to role=monitoring on TCP port 8080.
-# NetworkPolicies add up, so look at the egress rules of every policy that applies to the Pod.
-RULES=$(kubectl get networkpolicy -n networking -o json 2>/dev/null |
-    jq '.items[].spec
-        | select(.podSelector == {} or .podSelector.matchLabels == {"app": "db"})
-        | select(.policyTypes | index("Egress"))
-        | .egress[]?')
+# Validate that the only allowed egress is to role=monitoring on TCP port 8080.
+# NetworkPolicies add up, so this reads the egress rules of all policies in the namespace.
+# Comparing the whole list of rules makes sure that nothing else is allowed.
+EXPECTED='[{"ports":[{"port":8080,"protocol":"TCP"}],"to":[{"podSelector":{"matchLabels":{"role":"monitoring"}}}]}]'
+EGRESS=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[*].spec.egress}' 2>/dev/null)
 
-# List every allowed destination and port. Identical ones are shown once.
-PEERS=$(echo "$RULES" | jq -c '.to[]?' | sort -u)
-PORTS=$(echo "$RULES" | jq -cS '.ports[]?' | sort -u)
+# One of the policies must apply to the secure-db Pod (app=db), and the policies must restrict egress
+POLICIES=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[?(@.spec.podSelector.matchLabels.app=="db")].metadata.name}' 2>/dev/null)
+TYPES=$(kubectl get networkpolicy -n networking -o jsonpath='{.items[*].spec.policyTypes[*]}' 2>/dev/null)
 
-# A rule without "to" allows everyone, and a rule without "ports" allows every port
-OPEN_RULES=$(echo "$RULES" | jq -c 'select(.to == null or .ports == null)')
-
-if [[ "$PEERS" == '{"podSelector":{"matchLabels":{"role":"monitoring"}}}' &&
-      "$PORTS" == '{"port":8080,"protocol":"TCP"}' &&
-      "$OPEN_RULES" == "" ]]; then
+if [[ "$EGRESS" == "$EXPECTED" && "$POLICIES" != "" && "$TYPES" == *"Egress"* ]]; then
     exit 0
 else
     echo "The egress rules for the secure-db Pod are not correct."
-    echo "Found allowed Pods: $PEERS (expected: only role=monitoring)"
-    echo "Found allowed ports: $PORTS (expected: only TCP 8080)"
-    echo "Found rules that allow too much: $OPEN_RULES (expected: none)"
+    echo "Found:    $EGRESS"
+    echo "Expected: $EXPECTED"
+    echo "Found policies for app=db: $POLICIES (expected: at least one)"
+    echo "Found policy types: $TYPES (should include Egress)"
     exit 1
 fi

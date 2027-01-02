@@ -1,18 +1,15 @@
-# validate the container image is correct having image name nginx
-# Validate if the pods of deployment 'broken-app' are running in the 'troubleshooting' namespace
-#check deployment status is runing or not
-DEPLOYMENT_STATUS=$(kubectl get deployment broken-app -n troubleshooting -o jsonpath='{.status.conditions[?(@.type=="Available")].status}')
-if [ "$DEPLOYMENT_STATUS" != "True" ]; then
-    echo "Error: The deployment 'broken-app' is not running"
-    exit 1
-fi
+#!/bin/bash
 
-IMAGE=$(kubectl get deployment broken-app -n troubleshooting -o jsonpath='{.spec.template.spec.containers[0].image}' | cut -d':' -f1)
+# Validate that the deployment is available with an nginx image
+IMAGE=$(kubectl get deployment broken-app -n troubleshooting -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null)
+AVAILABLE=$(kubectl get deployment broken-app -n troubleshooting -o jsonpath='{.status.conditions[?(@.type=="Available")].status}' 2>/dev/null)
 
-if [ "$IMAGE" == "nginx" ]; then
-    echo "Success: The container image is correct"
+# Any tag of nginx is fine, as long as the image exists
+if [[ ("$IMAGE" == "nginx" || "$IMAGE" == "nginx:"*) && "$AVAILABLE" == "True" ]]; then
     exit 0
 else
-    echo "Error: The container image is not correct"
+    echo "Deployment 'broken-app' is not fixed."
+    echo "Found image: $IMAGE (expected: nginx)"
+    echo "Found Available condition: $AVAILABLE (expected: True)"
     exit 1
-fi 
+fi

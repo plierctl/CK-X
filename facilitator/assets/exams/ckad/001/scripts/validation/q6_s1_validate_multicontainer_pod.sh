@@ -1,27 +1,24 @@
 #!/bin/bash
 
-# Validate if the pod 'sidecar-pod' exists in the 'troubleshooting' namespace and has containers named 'nginx' and 'sidecar'
-POD_EXISTS=$(kubectl get pod sidecar-pod -n troubleshooting -o name 2>/dev/null)
+# Validate that the Pod has the containers nginx and sidecar with the correct images
+NGINX_IMAGE=$(kubectl get pod sidecar-pod -n troubleshooting -o jsonpath='{.spec.containers[?(@.name=="nginx")].image}' 2>/dev/null)
 
-if [ -z "$POD_EXISTS" ]; then
-    echo "Error: Pod 'sidecar-pod' does not exist in namespace 'troubleshooting'"
-    exit 1
+# The sidecar can be a normal container, or an init container that keeps running (restartPolicy: Always)
+RESTART_POLICY=$(kubectl get pod sidecar-pod -n troubleshooting -o jsonpath='{.spec.initContainers[?(@.name=="sidecar")].restartPolicy}' 2>/dev/null)
+if [[ "$RESTART_POLICY" == "Always" ]]; then
+    SIDECAR_LIST="initContainers"
+else
+    SIDECAR_LIST="containers"
 fi
 
-# Verify container names
-NGINX_CONTAINER=$(kubectl get pod sidecar-pod -n troubleshooting -o jsonpath='{.spec.containers[?(@.name=="nginx")].name}' 2>/dev/null)
-SIDECAR_CONTAINER=$(kubectl get pod sidecar-pod -n troubleshooting -o jsonpath='{.spec.containers[?(@.name=="sidecar")].name}' 2>/dev/null)
-SIDECAR_INITCONTAINER=$(kubectl get pod sidecar-pod -n troubleshooting -o jsonpath='{.spec.initContainers[?(@.name=="sidecar")].name}' 2>/dev/null)
-SIDECAR_INITCONTAINER_CONDITION=$(kubectl get pod sidecar-pod -n troubleshooting -o jsonpath='{.spec.initContainers[?(@.name=="sidecar")].restartPolicy}' 2>/dev/null)
+SIDECAR_IMAGE=$(kubectl get pod sidecar-pod -n troubleshooting -o jsonpath="{.spec.${SIDECAR_LIST}[?(@.name==\"sidecar\")].image}" 2>/dev/null)
 
-if [ -n "$NGINX_CONTAINER" ] && [ -n "$SIDECAR_CONTAINER" ]; then
-    echo "Success: Pod has both 'nginx' and 'sidecar' containers"
-    exit 0
-elif [ -n "$NGINX_CONTAINER" ] && [ -n "$SIDECAR_INITCONTAINER" ] && [ "$SIDECAR_INITCONTAINER_CONDITION" = "Always" ]; then
-    echo "Success: Pod has 'nginx' container and 'sidecar' init container with restartPolicy 'Always'"
+if [[ ("$NGINX_IMAGE" == "nginx" || "$NGINX_IMAGE" == "nginx:latest") &&
+      ("$SIDECAR_IMAGE" == "busybox" || "$SIDECAR_IMAGE" == "busybox:latest") ]]; then
     exit 0
 else
-    echo "Error: Pod does not have the required container names ('nginx' and 'sidecar')"
-    echo "Found containers with names: $(kubectl get pod sidecar-pod -n troubleshooting -o jsonpath='{.spec.containers[*].name}' 2>/dev/null)"
+    echo "Pod 'sidecar-pod' does not have the correct containers."
+    echo "Found image of container nginx: $NGINX_IMAGE (expected: nginx)"
+    echo "Found image of container sidecar: $SIDECAR_IMAGE (expected: busybox)"
     exit 1
 fi
