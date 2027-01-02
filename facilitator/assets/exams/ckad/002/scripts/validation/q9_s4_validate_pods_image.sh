@@ -1,9 +1,12 @@
 #!/bin/bash
-# Question 9, step 3: the Deployment uses nginx:1.19
-source "$(dirname "$0")/common.sh"
 
-target deployment broken-deployment -n troubleshooting
+# Validate that the Deployment uses the image nginx:1.19
+IMAGE=$(kubectl get deployment broken-deployment -n troubleshooting -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null)
 
-check "image" "nginx:1.19" "$(image_field .spec.template.spec.containers[0].image)"
-
-finish
+if [[ "$IMAGE" == "nginx:1.19" ]]; then
+    exit 0
+else
+    echo "Deployment 'broken-deployment' does not use the correct image."
+    echo "Found image: $IMAGE (expected: nginx:1.19)"
+    exit 1
+fi

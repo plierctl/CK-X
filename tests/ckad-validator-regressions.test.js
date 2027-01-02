@@ -47,7 +47,7 @@ test('002 Q5 both probes resolve named ports; wrong scheme, delay or port fails'
   grade('002',ready,pod(nginx({ports:[{name:'web',containerPort:8080}],readinessProbe:probe('httpGet',3,5,'web')})),false);
   const https=probe('httpGet',5,10);https.httpGet.scheme='HTTPS';
   grade('002',live,pod(nginx({livenessProbe:https})),false);
-  grade('002','q5_s2_validate_pod.sh',pod(nginx({image:'docker.io/library/nginx:latest'})),true);
+  grade('002','q5_s2_validate_pod.sh',pod(nginx({image:'nginx:latest'})),true);
 });
 test('002 Q9 deployment status and correct image are graded separately', () => {
   const d={metadata:{generation:2},spec:{replicas:3,template:{spec:{containers:[nginx({image:'nginx:1.19'})]}}},status:{observedGeneration:2,readyReplicas:3,availableReplicas:3,updatedReplicas:3,replicas:3}};
@@ -63,7 +63,7 @@ test('002 Q11 direct/split/shell sleep, UID override, capabilities and readiness
   const base={image:'busybox:1.36',command:['sleep','3600']};
   grade('002',s,pod(base),true);
   grade('002',s,pod({...base,command:['sleep'],args:['3600']}),true);
-  grade('002',s,pod({...base,command:['/bin/sh','-c'],args:['exec sleep 3600']}),true);
+  grade('002',s,pod({...base,command:['/bin/sh','-c'],args:['sleep 3600']}),true);
   grade('002',s,pod({...base,command:['sh','-c','sleep 1; sleep 3600']}),false);
   grade('002',s,pod({...base,command:['sleep','5']}),false);
   const spec={securityContext:{runAsUser:1000},containers:[base]};

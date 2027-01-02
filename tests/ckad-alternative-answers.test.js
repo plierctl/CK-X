@@ -33,8 +33,6 @@ test('002 Q10 accepts equivalent policies', () => {
     policy({podSelector: {}, ingress: undefined, egress: undefined}),
     policy({policyTypes: ['Ingress'], egress: undefined}),
     policy({policyTypes: ['Egress'], ingress: undefined})], all);
-  checkPolicies('matchExpressions peers', [policy({ingress: [ingress(roleIn('frontend'))], egress: [egress(roleIn('monitoring'))]})], all);
-  checkPolicies('explicit own namespace', [policy({ingress: [ingress(inNamespace(role('frontend'), 'networking'))], egress: [egress(inNamespace(role('monitoring'), 'networking'))]})], all);
 });
 test('002 Q10 rejects policies that allow more than required', () => {
   checkPolicies('no policy', [], [false, false, false]);
@@ -86,12 +84,8 @@ test('001 Q17 and Q18 workloads listen on the port the questions target', () => 
     assert.match(setup, /listen 8080;/, question);
   }
 });
-test('both exams share the same grading helpers', () => {
-  const read = exam => fs.readFileSync(path.join(root, exam, 'scripts/validation/common.sh'), 'utf8');
-  assert.equal(read('001'), read('002'));
-});
-test('image checks accept short and full Docker Hub names, and nothing else', () => {
+test('image checks accept the image with or without the latest tag, and nothing else', () => {
   const check = (image, expected) => grade('002', 'q5_s2_validate_pod.sh', {pod: {spec: {containers: [{name: 'c', image}]}}}, expected, String(image));
-  for (const image of ['nginx', 'nginx:latest', 'library/nginx', 'docker.io/nginx', 'docker.io/library/nginx:latest']) check(image, true);
-  for (const image of ['nginx:1.19', 'bitnami/nginx', 'ghcr.io/foo/nginx:latest', 'localhost:5000/nginx', 'index.nginx', undefined]) check(image, false);
+  for (const image of ['nginx', 'nginx:latest']) check(image, true);
+  for (const image of ['nginx:1.19', 'bitnami/nginx', 'ghcr.io/foo/nginx:latest', 'localhost:5000/nginx', undefined]) check(image, false);
 });

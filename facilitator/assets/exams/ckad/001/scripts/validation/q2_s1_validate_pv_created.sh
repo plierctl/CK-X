@@ -1,7 +1,9 @@
 #!/bin/bash
-# Question 2, step 1: the PersistentVolume exists. Its settings are graded in later steps.
-source "$(dirname "$0")/common.sh"
 
-target pv pv-storage
-
-finish
+# Validate that the PersistentVolume exists. Its settings are checked in later steps.
+if kubectl get pv pv-storage &> /dev/null; then
+    exit 0
+else
+    echo "PersistentVolume 'pv-storage' does not exist."
+    exit 1
+fi

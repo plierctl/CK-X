@@ -1,10 +1,15 @@
 #!/bin/bash
-# Question 2, step 5: the PersistentVolume has the right hostPath and StorageClass
-source "$(dirname "$0")/common.sh"
 
-target pv pv-storage
+# Validate the hostPath and StorageClass of the PersistentVolume
+HOST_PATH=$(kubectl get pv pv-storage -o jsonpath='{.spec.hostPath.path}' 2>/dev/null)
+STORAGE_CLASS=$(kubectl get pv pv-storage -o jsonpath='{.spec.storageClassName}' 2>/dev/null)
 
-check "hostPath" "/mnt/data" "$(field .spec.hostPath.path)"
-check "storageClassName" "fast-storage" "$(field .spec.storageClassName)"
-
-finish
+if [[ "$HOST_PATH" == "/mnt/data" &&
+      "$STORAGE_CLASS" == "fast-storage" ]]; then
+    exit 0
+else
+    echo "PersistentVolume 'pv-storage' is not configured correctly."
+    echo "Found hostPath: $HOST_PATH (expected: /mnt/data)"
+    echo "Found storageClassName: $STORAGE_CLASS (expected: fast-storage)"
+    exit 1
+fi
